@@ -16,13 +16,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip AI Studio Project
+      - name: Unzip AI Studio Project Cleanly
         run: |
+          rm -rf project_files dist android
           unzip -o "*.zip" -d project_files
           if [ $(ls -1 project_files | wc -l) -eq 1 ] && [ -d "project_files/$(ls -1 project_files)" ]; then
-            mv project_files/*/* .
+            cp -rf project_files/*/* .
           else
-            mv project_files/* .
+            cp -rf project_files/* .
           fi
 
       - name: Setup Node.js
@@ -210,5 +211,3 @@ jobs:
                   try {
                       String pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1);
                       byte[] pdfBytes = Base64.decode(pureBase64, Base64.DEFAULT);
-                      String uniqueName = "GradePro_" + System.currentTimeMillis() + ".pdf";
-
