@@ -1,0 +1,77 @@
+name: Build Pro Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip AI Studio Project
+        run: |
+          unzip -o "*.zip" -d project_files
+          if [ $(ls -1 project_files | wc -l) -eq 1 ] && [ -d "project_files/$(ls -1 project_files)" ]; then
+            mv project_files/*/* .
+          else
+            mv project_files/* .
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Core & Native Plugins
+        run: |
+          npm install
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/status-bar @capacitor/splash-screen @capacitor/camera @capacitor/filesystem
+          npm install -D @capacitor/assets
+
+      - name: Build Web Application
+        run: npm run build
+
+      - name: Initialize Android & Generate Pro Icons
+        run: |
+          npx cap add android || true
+          if [ -f "icon.png" ]; then
+            mkdir -p assets
+            cp icon.png assets/icon-only.png
+            cp icon.png assets/icon-foreground.png
+            cp icon.png assets/splash.png
+            npx capacitor-assets generate --android
+          fi
+          npx cap sync android
+
+      - name: Add Camera & Storage Permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <application|' $MANIFEST
+
+      - name: Compile Release-Ready APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro.apk
+
+      - name: Publish Direct APK Link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Pro Release v1.0.${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/Grade-Pro.apk
