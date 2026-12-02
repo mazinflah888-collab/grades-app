@@ -18,10 +18,11 @@ jobs:
 
       - name: Unzip AI Studio Project Cleanly
         run: |
-          rm -rf project_files dist android
+          rm -rf project_files dist android src components
           unzip -o "*.zip" -d project_files
-          if [ $(ls -1 project_files | wc -l) -eq 1 ] && [ -d "project_files/$(ls -1 project_files)" ]; then
-            cp -rf project_files/*/* .
+          SUBDIR=$(find project_files -name "package.json" -printf "%h\n" | head -n 1)
+          if [ -n "$SUBDIR" ]; then
+            cp -rf "$SUBDIR"/* .
           else
             cp -rf project_files/* .
           fi
