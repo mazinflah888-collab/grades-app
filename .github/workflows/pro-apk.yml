@@ -34,12 +34,12 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Core & Native Plugins
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core @capacitor/cli @capacitor/android @capacitor/status-bar @capacitor/splash-screen @capacitor/camera @capacitor/filesystem
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npm install -D --legacy-peer-deps @capacitor/assets
 
       - name: Build Web Application
@@ -75,4 +75,3 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Pro Release v1.0.${{ github.run_number }}
           files: android/app/build/outputs/apk/debug/Grade-Pro.apk
-
