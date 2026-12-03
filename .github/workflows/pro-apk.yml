@@ -1,4 +1,4 @@
-name: Build Pro Android APK
+name: Build Final Pro APK
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Clean & Unzip
+      - name: Clean & Extract
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'native-patch.js' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -28,16 +28,17 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web
+      - name: Build Web & Inject Fixes
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npm install -D --legacy-peer-deps @capacitor/assets
+          mkdir -p public
           cp -f native-patch.js public/native-patch.js || true
           sed -i 's|</body>|<script src="/native-patch.js"></script></body>|' index.html
           npm run build
 
-      - name: Build Android & Sign
+      - name: Build & Sign APK
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
@@ -45,18 +46,12 @@ jobs:
             npx capacitor-assets generate --android
           fi
           npx cap sync android
-          python3 -c '
-          p = "android/app/src/main/AndroidManifest.xml"
-          t = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application"
-          open(p, "w").write(t.replace("<application", perms, 1))
-          '
           chmod +x android/gradlew
           cd android && ./gradlew assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro-Final-v${{ github.run_number }}.apk
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Pro Release v1.0.${{ github.run_number }}
-          files: android/app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
+          tag_name: v2.0.${{ github.run_number }}
+          name: Final Release v2.0.${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/Grade-Pro-Final-v${{ github.run_number }}.apk
