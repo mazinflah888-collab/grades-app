@@ -15,11 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: gradepro-keystore-v5
-
       - name: Clean & Unzip
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'native-patch.js' ! -name '.github' ! -name '.git' -exec rm -rf {} +
@@ -42,7 +37,7 @@ jobs:
           sed -i 's|</body>|<script src="/native-patch.js"></script></body>|' index.html
           npm run build
 
-      - name: Build Android & Publish
+      - name: Build Android & Sign
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
@@ -51,17 +46,6 @@ jobs:
           fi
           npx cap sync android
           sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' android/app/src/main/AndroidManifest.xml
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          PKG=$(head -n 1 "$MAIN_ACT")
-          cat << EOF > "$MAIN_ACT"
-          $PKG
-          import android.Manifest; import android.content.*; import android.content.pm.PackageManager; import android.net.Uri; import android.os.*; import android.provider.MediaStore; import android.util.Base64; import android.webkit.*; import android.widget.Toast; import androidx.activity.OnBackPressedCallback; import androidx.core.app.ActivityCompat; import androidx.core.content.ContextCompat; import com.getcapacitor.*; import java.io.*;
-          public class MainActivity extends BridgeActivity {
-              @Override public void onCreate(Bundle s) { super.onCreate(s); if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001); getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) { @Override public void handleOnBackPressed() { if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack(); else finish(); } }); }
-              @Override public void onStart() { super.onStart(); if (getBridge() == null || getBridge().getWebView() == null) return; WebView w = getBridge().getWebView(); w.addJavascriptInterface(new PdfBridge(), "AndroidPdf"); w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) { @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); } }); }
-              public class PdfBridge { @JavascriptInterface public void save(String d, String n) { try { byte[] b = Base64.decode(d.substring(d.indexOf(",") + 1), Base64.DEFAULT); String fn = (n != null && n.contains(".")) ? n : ("GradePro_" + System.currentTimeMillis() + ".pdf"); if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { ContentValues v = new ContentValues(); v.put(MediaStore.MediaColumns.DISPLAY_NAME, fn); v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf"); v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS); Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v); if (u != null) try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(b); } } runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ الملف: " + fn, Toast.LENGTH_LONG).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show()); } } }
-          }
-          EOF
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           chmod +x android/gradlew
