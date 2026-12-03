@@ -20,11 +20,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: permanent-gradepro-keystore-v1
+          key: permanent-gradepro-keystore-v2
 
-      - name: Unzip AI Studio Project Cleanly
+      - name: Clean Workspace & Unzip New Project
         run: |
-          rm -rf project_files dist android src components
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d project_files
           SUBDIR=$(find project_files -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then
@@ -32,6 +32,7 @@ jobs:
           else
             cp -rf project_files/* .
           fi
+          rm -rf project_files
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -101,6 +102,7 @@ jobs:
                       ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
                   }
                   WebView webView = getBridge().getWebView();
+                  webView.clearCache(true);
                   webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
                   webView.getSettings().setDomStorageEnabled(true);
                   webView.addJavascriptInterface(new NativeBridge(), "AndroidNativeBridge");
@@ -153,8 +155,12 @@ jobs:
           }
           EOF
 
-      - name: Compile & Version APK
+      - name: Ensure Consistent Keystore & Compile APK
         run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storetype PKCS12 -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           chmod +x android/gradlew
