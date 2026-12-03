@@ -1,5 +1,5 @@
 {
-  "appId": "com.mazin.gradepro.final",
+  "appId": "com.mazin.gradepro.app",
   "appName": "Grade Pro",
   "webDir": "dist",
   "bundledWebRuntime": false,
