@@ -37,7 +37,7 @@ jobs:
           sed -i 's|</body>|<script src="/native-patch.js"></script></body>|' index.html
           npm run build
 
-      - name: Build Android & Native Bridge
+      - name: Build Android & Sign
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
@@ -51,81 +51,6 @@ jobs:
           perms = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application"
           open(p, "w").write(t.replace("<application", perms, 1))
           '
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          PKG=$(head -n 1 "$MAIN_ACT")
-          cat << EOF > "$MAIN_ACT"
-          $PKG
-          import android.Manifest;
-          import android.content.*;
-          import android.content.pm.PackageManager;
-          import android.net.Uri;
-          import android.os.*;
-          import android.print.*;
-          import android.provider.MediaStore;
-          import android.util.Base64;
-          import android.webkit.*;
-          import android.widget.Toast;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
-          import com.getcapacitor.*;
-          import java.io.*;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
-                  }
-              }
-              @Override
-              public void onStart() {
-                  super.onStart();
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      WebView w = getBridge().getWebView();
-                      w.addJavascriptInterface(new NativeBridge(), "AndroidNative");
-                      w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
-                          @Override
-                          public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); }
-                      });
-                  }
-              }
-              public class NativeBridge {
-                  @JavascriptInterface
-                  public String getClip() {
-                      ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                      if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
-                          CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
-                          return t != null ? t.toString() : "";
-                      }
-                      return "";
-                  }
-                  @JavascriptInterface
-                  public void saveFile(String data, String name) {
-                      try {
-                          byte[] b = Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT);
-                          String fn = (name != null && name.contains(".")) ? name : ("GradePro_" + System.currentTimeMillis() + ".pdf");
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                              ContentValues v = new ContentValues();
-                              v.put(MediaStore.MediaColumns.DISPLAY_NAME, fn);
-                              v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-                              v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                              Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                              if (u != null) try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(b); }
-                          }
-                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "تم حفظ الملف في التنزيلات: " + fn, Toast.LENGTH_LONG).show());
-                      } catch (Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
-                  }
-                  @JavascriptInterface
-                  public void printPage() {
-                      runOnUiThread(() -> {
-                          PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                          if (pm != null && getBridge() != null) pm.print("GradePro", getBridge().getWebView().createPrintDocumentAdapter("GradePro"), new PrintAttributes.Builder().build());
-                      });
-                  }
-              }
-          }
-          EOF
           chmod +x android/gradlew
           cd android && ./gradlew assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
