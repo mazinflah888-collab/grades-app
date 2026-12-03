@@ -1,4 +1,4 @@
-name: Build Final Pro APK
+name: Build Signed Pro APK
 
 on:
   push:
@@ -38,7 +38,7 @@ jobs:
           sed -i 's|</body>|<script src="/native-patch.js"></script></body>|' index.html
           npm run build
 
-      - name: Build & Sign APK
+      - name: Build & Officially Sign APK
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
@@ -47,11 +47,14 @@ jobs:
           fi
           npx cap sync android
           chmod +x android/gradlew
-          cd android && ./gradlew assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro-Final-v${{ github.run_number }}.apk
+          cd android && ./gradlew assembleRelease
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          keytool -genkeypair -v -keystore release.keystore -alias gradepro -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradePro, O=Education, C=IQ"
+          $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Pro-Signed-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: Final Release v2.0.${{ github.run_number }}
-          files: android/app/build/outputs/apk/debug/Grade-Pro-Final-v${{ github.run_number }}.apk
+          tag_name: v3.0.${{ github.run_number }}
+          name: Signed Release v3.0.${{ github.run_number }}
+          files: android/Grade-Pro-Signed-v${{ github.run_number }}.apk
