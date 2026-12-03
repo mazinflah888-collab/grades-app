@@ -16,11 +16,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Cache Permanent Signing Key
+      - name: Cache Auto-Generated Keystore
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: permanent-gradepro-keystore-v2
+          key: gradle-auto-keystore-v3
 
       - name: Clean Workspace & Unzip New Project
         run: |
@@ -45,16 +45,16 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Full Core & Native Plugins
+      - name: Install Core & Native Plugins
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/haptics@6 @capacitor/status-bar@6 @capacitor/splash-screen@6 @capacitor/camera@6 @capacitor/filesystem@6
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/haptics@6 @capacitor/status-bar@6 @capacitor/splash-screen@6
           npm install -D --legacy-peer-deps @capacitor/assets
 
       - name: Build Web Application
         run: npm run build
 
-      - name: Initialize Android & Generate Full Assets
+      - name: Initialize Android & Generate Pro Icons
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
@@ -73,7 +73,7 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application|' $MANIFEST
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
           cat << 'EOF' > "$MAIN_ACT"
-          package com.mazin.grader;
+          package com.mazin.gradepro.app;
           import android.Manifest;
           import android.content.*;
           import android.content.pm.PackageManager;
@@ -155,12 +155,8 @@ jobs:
           }
           EOF
 
-      - name: Ensure Consistent Keystore & Compile APK
+      - name: Compile APK with Auto-Signing
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storetype PKCS12 -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           chmod +x android/gradlew
