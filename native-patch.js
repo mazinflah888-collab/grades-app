@@ -2,20 +2,7 @@
   if (window._proFix) return;
   window._proFix = true;
 
-  // 1. ربط زر اللصق من الحافظة بحافظة الأندرويد الأصلية
-  if (navigator.clipboard) {
-    navigator.clipboard.readText = function() {
-      return new Promise((resolve) => {
-        if (window.AndroidNative && window.AndroidNative.getClip) {
-          resolve(window.AndroidNative.getClip());
-        } else {
-          resolve('');
-        }
-      });
-    };
-  }
-
-  // 2. إجبار حقول الدرجات على فتح لوحة الأرقام
+  // 1. فتح لوحة مفاتيح الأرقام تلقائياً في حقول الدرجات
   function fixInputs() {
     document.querySelectorAll('input').forEach(i => {
       if (i.type === 'number' || /grade|score|mark|درجة|رقم/i.test(i.name + i.placeholder + i.id)) {
@@ -26,17 +13,28 @@
   fixInputs();
   new MutationObserver(fixInputs).observe(document.body, { childList: true, subtree: true });
 
-  // 3. التقاط تنزيل ملفات PDF و Excel و JSON
-  function sendBlobToAndroid(blobUrl, fileName) {
-    fetch(blobUrl).then(r => r.blob()).then(b => {
-      const fr = new FileReader();
-      fr.onloadend = () => {
-        if (window.AndroidNative && window.AndroidNative.saveFile) {
-          window.AndroidNative.saveFile(fr.result, fileName || 'GradePro_' + Date.now() + '.pdf');
-        }
-      };
-      fr.readAsDataURL(b);
-    });
+  // 2. حفظ ملفات PDF و Excel و JSON عبر مشاركة/حفظ النظام الرسمي
+  async function exportBlobNative(blobUrl, fileName) {
+    try {
+      const res = await fetch(blobUrl);
+      const blob = await res.blob();
+      const name = fileName || ('GradePro_' + Date.now() + '.pdf');
+      const file = new File([blob], name, { type: blob.type || 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+      } else {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const a = document.createElement('a');
+          a.href = reader.result;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+        reader.readAsDataURL(blob);
+      }
+    } catch (e) { console.error(e); }
   }
 
   document.addEventListener('click', e => {
@@ -46,22 +44,16 @@
     const a = e.target.closest('a[download]');
     if (a && a.href && a.href.startsWith('blob:')) {
       e.preventDefault();
-      sendBlobToAndroid(a.href, a.download);
+      exportBlobNative(a.href, a.download);
     }
   }, true);
 
   const origClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function() {
     if (this.href && this.href.startsWith('blob:')) {
-      sendBlobToAndroid(this.href, this.download);
+      exportBlobNative(this.href, this.download);
       return;
     }
     return origClick.apply(this, arguments);
-  };
-
-  window.print = function() {
-    if (window.AndroidNative && window.AndroidNative.printPage) {
-      window.AndroidNative.printPage();
-    }
   };
 })();
