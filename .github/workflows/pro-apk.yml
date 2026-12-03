@@ -67,13 +67,14 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Inject Permissions & Native Bridge
+      - name: Inject Flagship Native Architecture
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application|' $MANIFEST
+          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application android:hardwareAccelerated="true"|' $MANIFEST
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          cat << 'EOF' > "$MAIN_ACT"
-          package com.mazin.gradepro.app;
+          PKG_LINE=$(head -n 1 "$MAIN_ACT")
+          cat << EOF > "$MAIN_ACT"
+          $PKG_LINE
           import android.Manifest;
           import android.content.*;
           import android.content.pm.PackageManager;
@@ -101,10 +102,26 @@ jobs:
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                       ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
                   }
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
+                              getBridge().getWebView().goBack();
+                          } else {
+                              finish();
+                          }
+                      }
+                  });
+              }
+              @Override
+              public void onStart() {
+                  super.onStart();
+                  if (getBridge() == null || getBridge().getWebView() == null) return;
                   WebView webView = getBridge().getWebView();
-                  webView.clearCache(true);
+                  webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                   webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
                   webView.getSettings().setDomStorageEnabled(true);
+                  webView.getSettings().setDatabaseEnabled(true);
                   webView.addJavascriptInterface(new NativeBridge(), "AndroidNativeBridge");
                   webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                       @Override
@@ -115,19 +132,14 @@ jobs:
                   webView.setDownloadListener((url, ua, cd, mime, len) -> {
                       if (url.startsWith("data:")) saveBase64ToDownloads(url);
                   });
-                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-                      @Override
-                      public void handleOnBackPressed() {
-                          if (webView.canGoBack()) webView.goBack();
-                          else finish();
-                      }
-                  });
               }
               @Override
               public void onResume() {
                   super.onResume();
+                  if (getBridge() == null || getBridge().getWebView() == null) return;
                   getBridge().getWebView().evaluateJavascript(
                       "(function(){if(window._p)return;window._p=true;" +
+                      "const s=document.createElement('style');s.innerHTML='*{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}input,textarea{user-select:text;-webkit-user-select:text}body{overscroll-behavior-y:none}';document.head.appendChild(s);" +
                       "document.addEventListener('click',e=>{if(e.target.closest('button,a,[role=\"button\"]'))AndroidNativeBridge.haptic();},true);" +
                       "window.print=()=>AndroidNativeBridge.printPage();" +
                       "const o=URL.createObjectURL;URL.createObjectURL=function(b){if(b&&b.size>0){const r=new FileReader();r.onloadend=()=>{if(r.result&&r.result.includes('pdf'))AndroidNativeBridge.savePdf(r.result);};r.readAsDataURL(b);}return o.apply(this,arguments);};})();", null);
@@ -148,9 +160,9 @@ jobs:
                   } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
               }
               public class NativeBridge {
-                  @JavascriptInterface public void haptic() { runOnUiThread(() -> getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)); }
+                  @JavascriptInterface public void haptic() { runOnUiThread(() -> { if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }); }
                   @JavascriptInterface public void savePdf(String d) { saveBase64ToDownloads(d); }
-                  @JavascriptInterface public void printPage() { runOnUiThread(() -> { PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE); if (pm != null) pm.print("GradePro", getBridge().getWebView().createPrintDocumentAdapter("GradePro"), new PrintAttributes.Builder().build()); }); }
+                  @JavascriptInterface public void printPage() { runOnUiThread(() -> { PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE); if (pm != null && getBridge() != null) pm.print("GradePro", getBridge().getWebView().createPrintDocumentAdapter("GradePro"), new PrintAttributes.Builder().build()); }); }
               }
           }
           EOF
@@ -169,3 +181,4 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Pro Release v1.0.${{ github.run_number }}
           files: android/app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
+
