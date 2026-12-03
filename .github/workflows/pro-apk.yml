@@ -45,9 +45,12 @@ jobs:
             npx capacitor-assets generate --android
           fi
           npx cap sync android
-          sed -i 's|<application|<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          t = open(p).read()
+          perms = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application"
+          open(p, "w").write(t.replace("<application", perms, 1))
+          '
           chmod +x android/gradlew
           cd android && ./gradlew assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
@@ -57,3 +60,4 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Pro Release v1.0.${{ github.run_number }}
           files: android/app/build/outputs/apk/debug/Grade-Pro-v1.0.${{ github.run_number }}.apk
+
