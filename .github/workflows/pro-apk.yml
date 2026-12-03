@@ -58,11 +58,12 @@ jobs:
         run: |
           npx cap add android || true
           if [ -f "icon.png" ]; then
+            rm -rf android/app/src/main/res/mipmap-*
             mkdir -p assets
-            cp icon.png assets/icon-only.png
-            cp icon.png assets/icon-foreground.png
-            cp icon.png assets/icon-background.png
-            cp icon.png assets/splash.png
+            cp -f icon.png assets/icon-only.png
+            cp -f icon.png assets/icon-foreground.png
+            cp -f icon.png assets/icon-background.png
+            cp -f icon.png assets/splash.png
             npx capacitor-assets generate --android
           fi
           npx cap sync android
