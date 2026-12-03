@@ -28,14 +28,16 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Inject Fixes
+      - name: Build Web & Bundle Fixes
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npm install -D --legacy-peer-deps @capacitor/assets
-          mkdir -p public
-          cp -f native-patch.js public/native-patch.js || true
-          sed -i 's|</body>|<script src="/native-patch.js"></script></body>|' index.html
+          ENTRY=$(find . -maxdepth 2 \( -name "index.tsx" -o -name "main.tsx" -o -name "index.jsx" -o -name "main.jsx" \) | head -n 1)
+          if [ -n "$ENTRY" ]; then
+            cp -f native-patch.js "$(dirname "$ENTRY")/native-patch.js"
+            sed -i '1i import "./native-patch.js";' "$ENTRY"
+          fi
           npm run build
 
       - name: Build & Officially Sign APK
