@@ -39,16 +39,22 @@ public class MainActivity extends BridgeActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        getWindow().setStatusBarColor(Color.parseColor("#0f172a"));
-        getWindow().setNavigationBarColor(Color.parseColor("#f8fafc"));
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+
+        int modernBarColor = Color.parseColor("#f8fafc");
+        getWindow().setStatusBarColor(modernBarColor);
+        getWindow().setNavigationBarColor(modernBarColor);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getWindow().setNavigationBarDividerColor(Color.parseColor("#e2e8f0"));
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightStatusBars(true);
         controller.setAppearanceLightNavigationBars(true);
 
         View rootView = findViewById(android.R.id.content);
-        rootView.setBackgroundColor(Color.parseColor("#0f172a"));
+        rootView.setBackgroundColor(modernBarColor);
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
