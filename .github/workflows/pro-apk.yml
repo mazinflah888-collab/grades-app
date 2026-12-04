@@ -1,4 +1,4 @@
-name: Build Flagship Native APK
+name: Build Grade Book Native APK
 
 on:
   push:
@@ -48,7 +48,7 @@ jobs:
           npm install -D --legacy-peer-deps @capacitor/assets
           python3 -c '
           h = open("index.html", encoding="utf-8").read()
-          instant_ui = """<div id="root"><div style="background:#f8fafc;min-height:100vh;font-family:sans-serif;direction:rtl"><div style="background:#1e293b;height:56px;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:bold;font-size:18px">Grade Pro</div><div style="padding:16px"><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px"></div></div></div></div>"""
+          instant_ui = """<div id="root"><div style="background:#f8fafc;min-height:100vh;font-family:sans-serif;direction:rtl"><div style="background:#1e293b;height:56px;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:bold;font-size:18px">Grade Book</div><div style="padding:16px"><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px"></div></div></div></div>"""
           h = h.replace("<div id=\"root\"></div>", instant_ui)
           open("index.html", "w", encoding="utf-8").write(h)
           '
@@ -71,13 +71,13 @@ jobs:
           import glob, re
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
-              t = re.sub(r"<string name=\"app_name\">.*?</string>", "<string name=\"app_name\">Grade Pro</string>", t)
-              t = re.sub(r"<string name=\"title_activity_main\">.*?</string>", "<string name=\"title_activity_main\">Grade Pro</string>", t)
+              t = re.sub(r"<string name=\"app_name\">.*?</string>", "<string name=\"app_name\">Grade Book</string>", t)
+              t = re.sub(r"<string name=\"title_activity_main\">.*?</string>", "<string name=\"title_activity_main\">Grade Book</string>", t)
               open(f, "w", encoding="utf-8").write(t)
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
               t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowIsTranslucent\">true</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
+              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowSplashScreenBackground\">#f8fafc</item>\n        <item name=\"android:windowSplashScreenAnimatedIcon\">@android:color/transparent</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
               t = t.replace("</style>", items)
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
@@ -93,13 +93,13 @@ jobs:
           cd android && ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           if [ ! -f ../release.keystore ]; then
-            keytool -genkeypair -v -keystore ../release.keystore -alias gradepro -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradePro, O=Education, C=IQ"
+            keytool -genkeypair -v -keystore ../release.keystore -alias gradepro -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
           fi
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks ../release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Pro-Flagship-v${{ github.run_number }}.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks ../release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Book-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v4.0.${{ github.run_number }}
-          name: Flagship Release v4.0.${{ github.run_number }}
-          files: android/Grade-Pro-Flagship-v${{ github.run_number }}.apk
+          name: Grade Book Release v4.0.${{ github.run_number }}
+          files: android/Grade-Book-v${{ github.run_number }}.apk
