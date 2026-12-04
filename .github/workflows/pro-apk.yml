@@ -55,8 +55,8 @@ jobs:
           sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/g' android/variables.gradle
           sed -i 's/targetSdkVersion = 34/targetSdkVersion = 35/g' android/variables.gradle
           if [ -f "icon.png" ]; then
-            mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png && cp -f icon.png assets/splash.png
-            npx capacitor-assets generate --android
+            mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
           fi
           npx cap sync android
           python3 -c '
@@ -68,7 +68,8 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
-              items = "<item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
+              t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
+              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowSplashScreenBackground\">#f8fafc</item>\n        <item name=\"android:windowSplashScreenAnimatedIcon\">@android:color/transparent</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
               t = t.replace("</style>", items)
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
