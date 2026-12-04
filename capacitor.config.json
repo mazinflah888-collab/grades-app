@@ -4,16 +4,16 @@
   "webDir": "dist",
   "bundledWebRuntime": false,
   "android": {
-    "backgroundColor": "#1e293b",
+    "backgroundColor": "#0f172a",
     "allowMixedContent": true,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 0,
-      "launchAutoHide": true,
-      "backgroundColor": "#1e293b",
+      "launchShowDuration": 3000,
+      "launchAutoHide": false,
+      "backgroundColor": "#0f172a",
       "showSpinner": false,
       "splashFullScreen": false,
       "splashImmersive": false
