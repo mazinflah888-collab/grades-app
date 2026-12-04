@@ -16,20 +16,19 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
-import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import android.widget.Toast;
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.SystemBarStyle;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
@@ -38,12 +37,17 @@ import java.io.OutputStream;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        int barColor = Color.parseColor("#f8fafc");
+        EdgeToEdge.enable(
+            this,
+            SystemBarStyle.light(barColor, barColor),
+            SystemBarStyle.light(barColor, barColor)
+        );
         super.onCreate(savedInstanceState);
-        applyModernLightBars();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         View rootView = findViewById(android.R.id.content);
-        rootView.setBackgroundColor(Color.parseColor("#f8fafc"));
+        rootView.setBackgroundColor(barColor);
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
@@ -66,34 +70,9 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    private void applyModernLightBars() {
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-
-        int lightBarColor = Color.parseColor("#f8fafc");
-        getWindow().setStatusBarColor(lightBarColor);
-        getWindow().setNavigationBarColor(lightBarColor);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController insetsController = getWindow().getInsetsController();
-            if (insetsController != null) {
-                insetsController.setSystemBarsAppearance(
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                );
-            }
-        }
-        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(true);
-        controller.setAppearanceLightNavigationBars(true);
-    }
-
     @Override
     public void onStart() {
         super.onStart();
-        applyModernLightBars();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -110,7 +89,6 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
-                applyModernLightBars();
             }
         });
 
@@ -129,12 +107,6 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        applyModernLightBars();
-    }
-
     private void injectEarlyHooks(WebView w) {
         String js = "(function(){if(window._earlyHook)return;window._earlyHook=true;" +
             "var st=document.createElement('style');st.innerHTML='@media print{@page{size:A4 portrait;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{width:100%!important;zoom:0.85}}';document.head.appendChild(st);" +
@@ -151,7 +123,6 @@ public class MainActivity extends BridgeActivity {
         try {
             byte[] bytes = Base64.decode(base64Data.substring(base64Data.indexOf(",") + 1), Base64.DEFAULT);
             String name = (fileName != null && fileName.contains(".")) ? fileName : ("GradePro_" + System.currentTimeMillis() + ".pdf");
-            String mime = name.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : name.endsWith(".json") ? "application/json" : "application/pdf";
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -199,4 +170,3 @@ public class MainActivity extends BridgeActivity {
         }
     }
 }
-
