@@ -10,7 +10,6 @@ import android.print.*;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.*;
-import android.view.animation.DecelerateInterpolator;
 import android.webkit.*;
 import android.widget.*;
 import androidx.activity.*;
@@ -40,11 +39,15 @@ public class MainActivity extends BridgeActivity {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
         }
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack();
-                else finish();
+                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
+                    getBridge().getWebView().goBack();
+                } else {
+                    moveTaskToBack(true);
+                }
             }
         });
     }
@@ -85,7 +88,7 @@ public class MainActivity extends BridgeActivity {
 
     private void hook(WebView w) {
         String js = "(function(){if(window._hk)return;window._hk=true;" +
-            "var s=document.createElement('style');s.innerHTML='body{animation:proReveal 0.22s cubic-bezier(0.2,0.8,0.2,1) forwards}@keyframes proReveal{0%{opacity:0.4;transform:scale(0.985)}100%{opacity:1;transform:scale(1)}}@media print{@page{size:A4;margin:8mm}*{-webkit-print-color-adjust:exact!important}body{zoom:0.85}}';document.head.appendChild(s);" +
+            "var s=document.createElement('style');s.innerHTML='@media print{@page{size:A4;margin:8mm}*{-webkit-print-color-adjust:exact!important}body{zoom:0.85}}';document.head.appendChild(s);" +
             "document.addEventListener('click',e=>{if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();},true);" +
             "Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});" +
             "Object.defineProperty(navigator,'share',{value:async d=>{if(d&&d.files&&d.files[0]){var r=new FileReader();r.onloadend=()=>AndroidPro.saveFile(r.result,d.files[0].name);r.readAsDataURL(d.files[0]);}},configurable:true});" +
