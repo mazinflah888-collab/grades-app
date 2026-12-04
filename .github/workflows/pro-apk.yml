@@ -54,6 +54,8 @@ jobs:
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
           sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/g' android/variables.gradle
           sed -i 's/targetSdkVersion = 34/targetSdkVersion = 35/g' android/variables.gradle
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           if [ -f "icon.png" ]; then
             mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png
             npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
