@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -30,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import com.getcapacitor.BridgeWebViewClient;
 import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
@@ -41,9 +43,9 @@ public class MainActivity extends BridgeActivity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
 
-        int modernBarColor = Color.parseColor("#f8fafc");
-        getWindow().setStatusBarColor(modernBarColor);
-        getWindow().setNavigationBarColor(modernBarColor);
+        int lightBarColor = Color.parseColor("#f8fafc");
+        getWindow().setStatusBarColor(lightBarColor);
+        getWindow().setNavigationBarColor(lightBarColor);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getWindow().setNavigationBarDividerColor(Color.parseColor("#e2e8f0"));
         }
@@ -54,7 +56,7 @@ public class MainActivity extends BridgeActivity {
         controller.setAppearanceLightNavigationBars(true);
 
         View rootView = findViewById(android.R.id.content);
-        rootView.setBackgroundColor(modernBarColor);
+        rootView.setBackgroundColor(lightBarColor);
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
@@ -85,35 +87,56 @@ public class MainActivity extends BridgeActivity {
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
+
+        w.setWebViewClient(new BridgeWebViewClient(getBridge()) {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                injectEarlyHooks(view);
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                injectEarlyHooks(view);
+            }
+        });
+
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override
             public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> r.grant(r.getResources()));
             }
         });
+
+        w.setDownloadListener((url, ua, cd, mime, len) -> {
+            if (url.startsWith("data:")) saveFileToDownloads(url, "GradePro_Report.pdf");
+            else if (url.startsWith("blob:")) {
+                w.evaluateJavascript("fetch('" + url + "').then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,'GradePro_'+Date.now()+'.pdf');fr.readAsDataURL(b);});", null);
+            }
+        });
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        if (getBridge() == null || getBridge().getWebView() == null) return;
-        String js = "(function(){if(window._w)return;window._w=true;" +
+    private void injectEarlyHooks(WebView w) {
+        String js = "(function(){if(window._earlyHook)return;window._earlyHook=true;" +
             "var st=document.createElement('style');st.innerHTML='@media print{@page{size:A4 portrait;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{width:100%!important;zoom:0.85}}';document.head.appendChild(st);" +
             "document.addEventListener('click',function(e){if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();},true);" +
-            "if(navigator.share){var origShare=navigator.share.bind(navigator);navigator.share=async function(data){if(data&&data.files&&data.files.length>0){var f=data.files[0];if(f.name.endsWith('.pdf')||f.type==='application/pdf'){var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,f.name);fr.readAsDataURL(f);return;}}return origShare(data);};}" +
+            "Object.defineProperty(navigator,'canShare',{value:function(){return false;},configurable:true});" +
+            "Object.defineProperty(navigator,'share',{value:async function(data){if(data&&data.files&&data.files.length>0){var f=data.files[0];var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,f.name||'GradePro.pdf');fr.readAsDataURL(f);return;}},configurable:true});" +
+            "var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href&&this.href.startsWith('blob:')){var fn=this.download||'GradePro_'+Date.now()+'.pdf';fetch(this.href).then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,fn);fr.readAsDataURL(b);});return;}return oc.apply(this,arguments);};" +
             "window.print=function(){AndroidPro.printExact();};" +
             "})();";
-        getBridge().getWebView().evaluateJavascript(js, null);
+        w.evaluateJavascript(js, null);
     }
 
     private void saveFileToDownloads(String base64Data, String fileName) {
         try {
             byte[] bytes = Base64.decode(base64Data.substring(base64Data.indexOf(",") + 1), Base64.DEFAULT);
             String name = (fileName != null && fileName.contains(".")) ? fileName : ("GradePro_" + System.currentTimeMillis() + ".pdf");
+            String mime = name.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : name.endsWith(".json") ? "application/json" : "application/pdf";
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri != null) {
@@ -122,9 +145,9 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
             }
-            runOnUiThread(() -> Toast.makeText(this, "تم حفظ ملف PDF في التنزيلات: " + name, Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + name, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
-            runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
     }
 
