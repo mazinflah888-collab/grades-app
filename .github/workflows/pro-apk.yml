@@ -20,29 +20,33 @@ jobs:
           path: release.keystore
           key: permanent-gradepro-release-key-v1
 
-      - name: Clean & Extract
+      - name: Clean, Extract & Fix UTF-8 Encoding
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'native-patch.js' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
           rm -rf tmp_dir
+          python3 -c '
+          import glob
+          for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
+              for f in glob.glob(ext, recursive=True):
+                  if "node_modules" in f: continue
+                  data = open(f, "rb").read()
+                  clean = data.decode("utf-8", errors="ignore")
+                  open(f, "w", encoding="utf-8").write(clean)
+          '
 
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Bundle Fixes
+      - name: Build Web Application
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npm install -D --legacy-peer-deps @capacitor/assets
-          ENTRY=$(find . -maxdepth 2 \( -name "index.tsx" -o -name "main.tsx" -o -name "index.jsx" -o -name "main.jsx" \) | head -n 1)
-          if [ -n "$ENTRY" ]; then
-            cp -f native-patch.js "$(dirname "$ENTRY")/native-patch.js"
-            sed -i '1i import "./native-patch.js";' "$ENTRY"
-          fi
           npm run build
 
       - name: Build & Officially Sign APK
