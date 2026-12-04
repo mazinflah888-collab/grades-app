@@ -32,8 +32,7 @@ jobs:
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
-                  data = open(f, "rb").read()
-                  clean = data.decode("utf-8", errors="ignore")
+                  clean = open(f, "rb").read().decode("utf-8", errors="ignore")
                   open(f, "w", encoding="utf-8").write(clean)
           '
 
@@ -61,6 +60,12 @@ jobs:
           fi
           npx cap sync android
           python3 -c '
+          import glob, re
+          for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
+              t = open(f, encoding="utf-8").read()
+              t = re.sub(r"<string name=\"app_name\">.*?</string>", "<string name=\"app_name\">Grade Pro</string>", t)
+              t = re.sub(r"<string name=\"title_activity_main\">.*?</string>", "<string name=\"title_activity_main\">Grade Pro</string>", t)
+              open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p).read()
           perms = "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
