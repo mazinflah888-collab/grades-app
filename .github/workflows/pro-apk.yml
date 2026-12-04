@@ -20,9 +20,9 @@ jobs:
           path: release.keystore
           key: permanent-gradepro-release-key-v1
 
-      - name: Clean, Extract & Fix UTF-8 Encoding
+      - name: Clean, Extract & Fix UTF-8
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'native-patch.js' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
@@ -49,7 +49,7 @@ jobs:
           npm install -D --legacy-peer-deps @capacitor/assets
           npm run build
 
-      - name: Configure Native Android & Exact Print Engine
+      - name: Build & Officially Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
@@ -66,88 +66,10 @@ jobs:
           perms = "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
           open(p, "w").write(t.replace("<application", perms, 1))
           '
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          PKG=$(head -n 1 "$MAIN_ACT")
-          python3 -c "
-          code = '''$PKG
-          import android.Manifest;
-          import android.content.*;
-          import android.content.pm.PackageManager;
-          import android.graphics.Color;
-          import android.os.*;
-          import android.print.*;
-          import android.view.*;
-          import android.webkit.*;
-          import androidx.activity.OnBackPressedCallback;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
-          import androidx.core.view.WindowCompat;
-          import com.getcapacitor.*;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-                  getWindow().setStatusBarColor(Color.parseColor(\"#1e293b\"));
-                  getWindow().setNavigationBarColor(Color.parseColor(\"#f8fafc\"));
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
-                  }
-                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-                      @Override
-                      public void handleOnBackPressed() {
-                          if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack();
-                          else finish();
-                      }
-                  });
-              }
-              @Override
-              public void onStart() {
-                  super.onStart();
-                  if (getBridge() == null || getBridge().getWebView() == null) return;
-                  WebView w = getBridge().getWebView();
-                  w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                  w.setOverScrollMode(View.OVER_SCROLL_NEVER);
-                  w.addJavascriptInterface(new ProBridge(), \"AndroidPro\");
-                  w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
-                      @Override
-                      public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); }
-                  });
-              }
-              @Override
-              public void onResume() {
-                  super.onResume();
-                  if (getBridge() == null || getBridge().getWebView() == null) return;
-                  getBridge().getWebView().evaluateJavascript(
-                      \"(function(){if(window._w)return;window._w=true;\" +
-                      \"const st=document.createElement('style');st.innerHTML='@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';document.head.appendChild(st);\" +
-                      \"document.addEventListener('click',e=>{if(e.target.closest('button,a,[role=\\\"button\\\"]'))AndroidPro.haptic();},true);\" +
-                      \"window.print=()=>AndroidPro.printExact();\" +
-                      \"})();\", null);
-              }
-              public class ProBridge {
-                  @JavascriptInterface public void haptic() { runOnUiThread(() -> { if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }); }
-                  @JavascriptInterface public void printExact() {
-                      runOnUiThread(() -> {
-                          PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                          if (pm != null && getBridge() != null) {
-                              PrintAttributes attr = new PrintAttributes.Builder()
-                                  .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                                  .setResolution(new PrintAttributes.Resolution(\"pdf\", \"pdf\", 600, 600))
-                                  .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                                  .build();
-                              pm.print(\"GradePro_Report\", getBridge().getWebView().createPrintDocumentAdapter(\"GradePro_Report\"), attr);
-                          }
-                      });
-                  }
-              }
-          }
-          '''
-          import textwrap
-          open('$MAIN_ACT', 'w').write(textwrap.dedent(code).strip())
-          "
+          TARGET_JAVA=$(find android/app/src/main/java -name "MainActivity.java")
+          PKG=$(head -n 1 "$TARGET_JAVA")
+          sed -i "1s|.*|$PKG|" MainActivity.java
+          cp -f MainActivity.java "$TARGET_JAVA"
           chmod +x android/gradlew
           cd android && ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
