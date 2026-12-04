@@ -1,24 +1,35 @@
 package com.mazin.gradepro.s26;
 
 import android.Manifest;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -28,6 +39,13 @@ public class MainActivity extends BridgeActivity {
         getWindow().setStatusBarColor(Color.parseColor("#1e293b"));
         getWindow().setNavigationBarColor(Color.parseColor("#f8fafc"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        View rootView = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
@@ -59,6 +77,9 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(() -> r.grant(r.getResources()));
             }
         });
+        w.setDownloadListener((url, ua, cd, mime, len) -> {
+            if (url.startsWith("data:")) saveFileToDownloads(url, "GradePro_Report.pdf");
+        });
     }
 
     @Override
@@ -67,10 +88,35 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         String js = "(function(){if(window._w)return;window._w=true;" +
             "var st=document.createElement('style');st.innerHTML='@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';document.head.appendChild(st);" +
-            "document.addEventListener('click',function(e){if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();},true);" +
+            "document.addEventListener('click',function(e){if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();var a=e.target.closest('a[download]');if(a&&a.href&&a.href.startsWith('blob:')){e.preventDefault();fetch(a.href).then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,a.download||'GradePro.pdf');fr.readAsDataURL(b);});}},true);" +
+            "var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href&&this.href.startsWith('blob:')){var fn=this.download||'GradePro_'+Date.now()+'.pdf';fetch(this.href).then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,fn);fr.readAsDataURL(b);});return;}return oc.apply(this,arguments);};" +
+            "var ou=URL.createObjectURL;URL.createObjectURL=function(b){if(b instanceof Blob&&b.size>0&&((b.type||'').includes('pdf')||(b.type||'').includes('octet-stream'))){var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,'GradePro_'+Date.now()+'.pdf');fr.readAsDataURL(b);}return ou.apply(this,arguments);};" +
             "window.print=function(){AndroidPro.printExact();};" +
             "})();";
         getBridge().getWebView().evaluateJavascript(js, null);
+    }
+
+    private void saveFileToDownloads(String base64Data, String fileName) {
+        try {
+            byte[] bytes = Base64.decode(base64Data.substring(base64Data.indexOf(",") + 1), Base64.DEFAULT);
+            String name = (fileName != null && fileName.contains(".")) ? fileName : ("GradePro_" + System.currentTimeMillis() + ".pdf");
+            String mime = name.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : name.endsWith(".json") ? "application/json" : "application/pdf";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri != null) {
+                    try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                        os.write(bytes);
+                    }
+                }
+            }
+            runOnUiThread(() -> Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + name, Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
+        }
     }
 
     public class ProBridge {
@@ -79,6 +125,11 @@ public class MainActivity extends BridgeActivity {
             runOnUiThread(() -> {
                 if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String data, String name) {
+            saveFileToDownloads(data, name);
         }
 
         @JavascriptInterface
