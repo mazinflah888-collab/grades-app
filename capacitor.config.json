@@ -1,6 +1,6 @@
 {
   "appId": "com.mazin.gradepro.s26",
-  "appName": "Grade Pro",
+  "appName": "Grade Book",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "android": {
