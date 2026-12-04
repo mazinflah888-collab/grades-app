@@ -17,9 +17,9 @@ import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
-import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
@@ -76,12 +76,12 @@ public class MainActivity extends BridgeActivity {
         super.onStart();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
-        w.setBackgroundColor(Color.parseColor("#0f172a"));
-        w.setAlpha(0f);
-        w.setScaleX(0.96f);
-        w.setScaleY(0.96f);
+        w.setBackgroundColor(Color.parseColor("#f8fafc"));
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings ws = w.getSettings();
+        ws.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        ws.setDomStorageEnabled(true);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
 
         w.setWebViewClient(new BridgeWebViewClient(getBridge()) {
@@ -94,15 +94,6 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
-                view.setBackgroundColor(Color.parseColor("#f8fafc"));
-                view.evaluateJavascript("if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SplashScreen){window.Capacitor.Plugins.SplashScreen.hide({fadeOutDuration:100});}", null);
-                view.animate()
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(240)
-                    .setInterpolator(new DecelerateInterpolator(1.8f))
-                    .start();
             }
         });
 
