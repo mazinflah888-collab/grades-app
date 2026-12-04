@@ -27,6 +27,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import java.io.OutputStream;
@@ -36,11 +37,18 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().setStatusBarColor(Color.parseColor("#1e293b"));
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        getWindow().setStatusBarColor(Color.parseColor("#0f172a"));
         getWindow().setNavigationBarColor(Color.parseColor("#f8fafc"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(true);
+
         View rootView = findViewById(android.R.id.content);
+        rootView.setBackgroundColor(Color.parseColor("#0f172a"));
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
@@ -77,9 +85,6 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(() -> r.grant(r.getResources()));
             }
         });
-        w.setDownloadListener((url, ua, cd, mime, len) -> {
-            if (url.startsWith("data:")) saveFileToDownloads(url, "GradePro_Report.pdf");
-        });
     }
 
     @Override
@@ -87,10 +92,9 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         String js = "(function(){if(window._w)return;window._w=true;" +
-            "var st=document.createElement('style');st.innerHTML='@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}';document.head.appendChild(st);" +
-            "document.addEventListener('click',function(e){if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();var a=e.target.closest('a[download]');if(a&&a.href&&a.href.startsWith('blob:')){e.preventDefault();fetch(a.href).then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,a.download||'GradePro.pdf');fr.readAsDataURL(b);});}},true);" +
-            "var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href&&this.href.startsWith('blob:')){var fn=this.download||'GradePro_'+Date.now()+'.pdf';fetch(this.href).then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,fn);fr.readAsDataURL(b);});return;}return oc.apply(this,arguments);};" +
-            "var ou=URL.createObjectURL;URL.createObjectURL=function(b){if(b instanceof Blob&&b.size>0&&((b.type||'').includes('pdf')||(b.type||'').includes('octet-stream'))){var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,'GradePro_'+Date.now()+'.pdf');fr.readAsDataURL(b);}return ou.apply(this,arguments);};" +
+            "var st=document.createElement('style');st.innerHTML='@media print{@page{size:A4 portrait;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{width:100%!important;zoom:0.85}}';document.head.appendChild(st);" +
+            "document.addEventListener('click',function(e){if(e.target.closest('button,a,[role=button]'))AndroidPro.haptic();},true);" +
+            "if(navigator.share){var origShare=navigator.share.bind(navigator);navigator.share=async function(data){if(data&&data.files&&data.files.length>0){var f=data.files[0];if(f.name.endsWith('.pdf')||f.type==='application/pdf'){var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,f.name);fr.readAsDataURL(f);return;}}return origShare(data);};}" +
             "window.print=function(){AndroidPro.printExact();};" +
             "})();";
         getBridge().getWebView().evaluateJavascript(js, null);
@@ -100,11 +104,10 @@ public class MainActivity extends BridgeActivity {
         try {
             byte[] bytes = Base64.decode(base64Data.substring(base64Data.indexOf(",") + 1), Base64.DEFAULT);
             String name = (fileName != null && fileName.contains(".")) ? fileName : ("GradePro_" + System.currentTimeMillis() + ".pdf");
-            String mime = name.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : name.endsWith(".json") ? "application/json" : "application/pdf";
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri != null) {
@@ -113,9 +116,9 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
             }
-            runOnUiThread(() -> Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + name, Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "تم حفظ ملف PDF في التنزيلات: " + name, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
-            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
     }
 
