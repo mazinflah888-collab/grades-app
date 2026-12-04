@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -38,25 +39,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-
-        int lightBarColor = Color.parseColor("#f8fafc");
-        getWindow().setStatusBarColor(lightBarColor);
-        getWindow().setNavigationBarColor(lightBarColor);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            getWindow().setNavigationBarDividerColor(Color.parseColor("#e2e8f0"));
-        }
+        applyModernLightBars();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(true);
-        controller.setAppearanceLightNavigationBars(true);
-
         View rootView = findViewById(android.R.id.content);
-        rootView.setBackgroundColor(lightBarColor);
+        rootView.setBackgroundColor(Color.parseColor("#f8fafc"));
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
@@ -79,9 +66,34 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void applyModernLightBars() {
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+
+        int lightBarColor = Color.parseColor("#f8fafc");
+        getWindow().setStatusBarColor(lightBarColor);
+        getWindow().setNavigationBarColor(lightBarColor);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController insetsController = getWindow().getInsetsController();
+            if (insetsController != null) {
+                insetsController.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
+        }
+        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+        controller.setAppearanceLightNavigationBars(true);
+    }
+
     @Override
     public void onStart() {
         super.onStart();
+        applyModernLightBars();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -98,6 +110,7 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
+                applyModernLightBars();
             }
         });
 
@@ -114,6 +127,12 @@ public class MainActivity extends BridgeActivity {
                 w.evaluateJavascript("fetch('" + url + "').then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=()=>AndroidPro.saveFile(fr.result,'GradePro_'+Date.now()+'.pdf');fr.readAsDataURL(b);});", null);
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyModernLightBars();
     }
 
     private void injectEarlyHooks(WebView w) {
@@ -136,7 +155,7 @@ public class MainActivity extends BridgeActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
                 v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri != null) {
@@ -180,3 +199,4 @@ public class MainActivity extends BridgeActivity {
         }
     }
 }
+
