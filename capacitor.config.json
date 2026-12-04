@@ -21,8 +21,7 @@
     "StatusBar": {
       "overlaysWebView": false,
       "style": "DARK",
-      "backgroundColor": "#1e293b"
+      "backgroundColor": "#0f172a"
     }
   }
 }
-
