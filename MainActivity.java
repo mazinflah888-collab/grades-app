@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,13 +15,17 @@ import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -36,6 +41,8 @@ import com.getcapacitor.BridgeWebViewClient;
 import java.io.OutputStream;
 
 public class MainActivity extends BridgeActivity {
+    private LinearLayout skeletonLayer;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         int barColor = Color.parseColor("#f8fafc");
@@ -47,13 +54,44 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        View rootView = findViewById(android.R.id.content);
+        FrameLayout rootView = findViewById(android.R.id.content);
         rootView.setBackgroundColor(barColor);
         ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
+
+        // بناء الهيكل الأصلي الفوري (Native Skeleton UI) ليظهر في اللحظة صفر
+        skeletonLayer = new LinearLayout(this);
+        skeletonLayer.setOrientation(LinearLayout.VERTICAL);
+        skeletonLayer.setBackgroundColor(Color.parseColor("#f8fafc"));
+        skeletonLayer.setLayoutParams(new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        View topHeader = new View(this);
+        topHeader.setBackgroundColor(Color.parseColor("#1e293b"));
+        topHeader.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+        skeletonLayer.addView(topHeader);
+
+        LinearLayout cardsContainer = new LinearLayout(this);
+        cardsContainer.setOrientation(LinearLayout.VERTICAL);
+        cardsContainer.setPadding(dp(16), dp(16), dp(16), dp(16));
+        for (int i = 0; i < 6; i++) {
+            View card = new View(this);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(Color.parseColor("#e2e8f0"));
+            shape.setCornerRadius(dp(12));
+            card.setBackground(shape);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64));
+            lp.setMargins(0, 0, 0, dp(12));
+            card.setLayoutParams(lp);
+            cardsContainer.addView(card);
+        }
+        skeletonLayer.addView(cardsContainer);
+        rootView.addView(skeletonLayer);
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1001);
@@ -69,6 +107,10 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -94,6 +136,13 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
+                if (skeletonLayer != null && skeletonLayer.getVisibility() == View.VISIBLE) {
+                    skeletonLayer.animate()
+                        .alpha(0f)
+                        .setDuration(180)
+                        .withEndAction(() -> skeletonLayer.setVisibility(View.GONE))
+                        .start();
+                }
             }
         });
 
@@ -159,19 +208,3 @@ public class MainActivity extends BridgeActivity {
             saveFileToDownloads(data, name);
         }
 
-        @JavascriptInterface
-        public void printExact() {
-            runOnUiThread(() -> {
-                PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                if (pm != null && getBridge() != null) {
-                    PrintAttributes attr = new PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setResolution(new PrintAttributes.Resolution("pdf", "pdf", 600, 600))
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .build();
-                    pm.print("GradePro_Report", getBridge().getWebView().createPrintDocumentAdapter("GradePro_Report"), attr);
-                }
-            });
-        }
-    }
-}
