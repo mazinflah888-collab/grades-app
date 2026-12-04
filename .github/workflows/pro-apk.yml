@@ -41,11 +41,17 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web Application
+      - name: Build Web & Inject Zero-Latency UI
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @capacitor/splash-screen@6
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
+          python3 -c '
+          h = open("index.html", encoding="utf-8").read()
+          instant_ui = """<div id="root"><div style="background:#f8fafc;min-height:100vh;font-family:sans-serif;direction:rtl"><div style="background:#1e293b;height:56px;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:bold;font-size:18px">Grade Pro</div><div style="padding:16px"><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px"></div></div></div></div>"""
+          h = h.replace("<div id=\"root\"></div>", instant_ui)
+          open("index.html", "w", encoding="utf-8").write(h)
+          '
           npm run build
 
       - name: Build & Officially Sign APK
@@ -71,7 +77,7 @@ jobs:
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
               t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowSplashScreenBackground\">#f8fafc</item>\n        <item name=\"android:windowSplashScreenAnimatedIcon\">@android:color/transparent</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
+              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowIsTranslucent\">true</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
               t = t.replace("</style>", items)
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
