@@ -75,6 +75,7 @@ public class MainActivity extends BridgeActivity {
         super.onStart();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
+        w.setBackgroundColor(Color.parseColor("#0f172a"));
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
@@ -89,6 +90,8 @@ public class MainActivity extends BridgeActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
+                view.setBackgroundColor(Color.parseColor("#f8fafc"));
+                view.evaluateJavascript("if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SplashScreen){window.Capacitor.Plugins.SplashScreen.hide({fadeOutDuration:150});}", null);
             }
         });
 
@@ -137,7 +140,7 @@ public class MainActivity extends BridgeActivity {
             }
             runOnUiThread(() -> Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + name, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
-            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
     }
 
