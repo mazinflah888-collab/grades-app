@@ -17,6 +17,7 @@ import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebView;
@@ -76,6 +77,9 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
         w.setBackgroundColor(Color.parseColor("#0f172a"));
+        w.setAlpha(0f);
+        w.setScaleX(0.96f);
+        w.setScaleY(0.96f);
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
@@ -91,7 +95,14 @@ public class MainActivity extends BridgeActivity {
                 super.onPageFinished(view, url);
                 injectEarlyHooks(view);
                 view.setBackgroundColor(Color.parseColor("#f8fafc"));
-                view.evaluateJavascript("if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SplashScreen){window.Capacitor.Plugins.SplashScreen.hide({fadeOutDuration:150});}", null);
+                view.evaluateJavascript("if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SplashScreen){window.Capacitor.Plugins.SplashScreen.hide({fadeOutDuration:100});}", null);
+                view.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator(1.8f))
+                    .start();
             }
         });
 
