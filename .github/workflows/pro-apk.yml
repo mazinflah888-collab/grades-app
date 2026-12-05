@@ -82,7 +82,7 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
           open(p, "w").write(t.replace("<application", perms, 1))
           '
           TARGET_JAVA=$(find android/app/src/main/java -name "MainActivity.java")
