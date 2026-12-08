@@ -17,12 +17,12 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: release.keystore
-          key: permanent-gradebook-release-key-v2
+          path: gradebook.keystore
+          key: permanent-gradebook-release-key-v3
 
       - name: Clean, Extract & Fix UTF-8
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'native-patch.js' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'native-patch.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
@@ -92,11 +92,11 @@ jobs:
           chmod +x android/gradlew
           cd android && ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          if [ ! -f ../release.keystore ]; then
-            keytool -genkeypair -v -keystore ../release.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
+          if [ ! -f ../gradebook.keystore ]; then
+            keytool -genkeypair -v -keystore ../gradebook.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
           fi
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks ../release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Book-v${{ github.run_number }}.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Book-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
