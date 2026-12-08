@@ -18,7 +18,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: release.keystore
-          key: permanent-gradepro-release-key-v1
+          key: permanent-gradebook-release-key-v2
 
       - name: Clean, Extract & Fix UTF-8
         run: |
@@ -93,13 +93,13 @@ jobs:
           cd android && ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           if [ ! -f ../release.keystore ]; then
-            keytool -genkeypair -v -keystore ../release.keystore -alias gradepro -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
+            keytool -genkeypair -v -keystore ../release.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
           fi
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
           $BUILD_TOOLS/apksigner sign --ks ../release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Book-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.${{ github.run_number }}
-          name: Grade Book Release v4.0.${{ github.run_number }}
+          tag_name: v5.0.${{ github.run_number }}
+          name: Grade Book Release v5.0.${{ github.run_number }}
           files: android/Grade-Book-v${{ github.run_number }}.apk
