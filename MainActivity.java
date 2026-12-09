@@ -18,7 +18,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.*;
 import com.getcapacitor.*;
-import java.io.OutputStream;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class MainActivity extends BridgeActivity {
@@ -80,8 +81,9 @@ public class MainActivity extends BridgeActivity {
     private void hook(WebView w) {
         String js = "(function(){if(window._hk)return;window._hk=true;" +
             "var s=document.createElement('style');s.innerHTML='@media print{@page{size:A4;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print{display:none!important}body{background:#fff!important;zoom:0.85}}';document.head.appendChild(s);" +
-            "var lock=false;window._doPrint=function(){if(lock)return;lock=true;setTimeout(function(){lock=false;},2000);AndroidPro.printExact();};" +
+            "var lock=false;window._doPrint=function(){if(lock)return;lock=true;setTimeout(function(){lock=false;},1500);AndroidPro.printExact();};" +
             "try{window.print=window._doPrint;}catch(e){}" +
+            "setInterval(function(){if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share&&!window._capHooked){window._capHooked=true;var origCapShare=window.Capacitor.Plugins.Share.share;window.Capacitor.Plugins.Share.share=async function(opts){if(opts&&(opts.url||opts.files)){var targetUrl=opts.url||(opts.files&&opts.files[0]);if(targetUrl){var name=opts.title||targetUrl.split('/').pop()||('GradeBook_'+Date.now()+'.xlsx');AndroidPro.copyUriToDownloads(targetUrl,name);return{activityType:'saved'};}}return origCapShare.apply(this,arguments);};}},300);" +
             "document.addEventListener('click',function(e){var btn=e.target.closest('button,a,[role=button]');if(btn){AndroidPro.haptic();var txt=(btn.innerText||btn.title||btn.getAttribute('aria-label')||'');if(txt.indexOf('طباعة')!==-1||txt.indexOf('اطبع')!==-1||txt.toLowerCase().indexOf('print')!==-1){setTimeout(window._doPrint,200);}}},true);" +
             "var origCreate=URL.createObjectURL;URL.createObjectURL=function(b){if(b instanceof Blob&&b.size>0){var t=(b.type||'').toLowerCase();var ext='.pdf';if(t.indexOf('sheet')!==-1||t.indexOf('excel')!==-1)ext='.xlsx';else if(t.indexOf('csv')!==-1)ext='.csv';else if(t.indexOf('json')!==-1)ext='.json';if(t.indexOf('pdf')!==-1||t.indexOf('sheet')!==-1||t.indexOf('excel')!==-1||t.indexOf('csv')!==-1||t.indexOf('json')!==-1||t.indexOf('octet-stream')!==-1){var fr=new FileReader();fr.onloadend=function(){AndroidPro.saveFile(fr.result,'GradeBook_'+Date.now()+ext);};fr.readAsDataURL(b);}}return origCreate.apply(this,arguments);};" +
             "var oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href&&(this.href.startsWith('blob:')||this.href.startsWith('data:'))){var fn=this.download||('GradeBook_'+Date.now()+'.xlsx');if(this.href.startsWith('data:')){AndroidPro.saveFile(this.href,fn);return;}fetch(this.href).then(function(r){return r.blob();}).then(function(b){var fr=new FileReader();fr.onloadend=function(){AndroidPro.saveFile(fr.result,fn);};fr.readAsDataURL(b);});return;}return oc.apply(this,arguments);};" +
@@ -90,10 +92,10 @@ public class MainActivity extends BridgeActivity {
         w.evaluateJavascript(js, null);
     }
 
-    private void saveAnyFile(String data, String name) {
+    private void saveBytesToDownloads(byte[] b, String name) {
         try {
-            byte[] b = Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT);
-            String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".pdf");
+            String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
+            fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
             String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :
                           fn.endsWith(".csv") ? "text/csv" :
                           fn.endsWith(".json") ? "application/json" : "application/pdf";
@@ -105,13 +107,34 @@ public class MainActivity extends BridgeActivity {
                 Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (u != null) try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(b); }
             }
-            runOnUiThread(() -> Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + fn, Toast.LENGTH_LONG).show());
-        } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
+            final String finalName = fn;
+            runOnUiThread(() -> Toast.makeText(this, "تم الحفظ في التنزيلات: " + finalName, Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
+        }
+    }
+
+    private void saveAnyFile(String data, String name) {
+        try {
+            byte[] b = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
+            saveBytesToDownloads(b, name);
+        } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
     }
 
     public class ProBridge {
         @JavascriptInterface public void haptic() { runOnUiThread(() -> { if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }); }
         @JavascriptInterface public void saveFile(String d, String n) { saveAnyFile(d, n); }
-        @JavascriptInterface public void printExact() { runOnUiThread(() -> { try { PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE); if (pm != null && getBridge() != null && getBridge().getWebView() != null) pm.print("GradeBook", getBridge().getWebView().createPrintDocumentAdapter("GradeBook"), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(new PrintAttributes.Resolution("pdf", "pdf", 300, 300)).build()); } catch (Exception e) {} }); }
-    }
-}
+        @JavascriptInterface public void copyUriToDownloads(String uriStr, String name) {
+            try {
+                Uri uri = Uri.parse(uriStr);
+                InputStream is = "file".equals(uri.getScheme()) ? new FileInputStream(new File(uri.getPath())) : getContentResolver().openInputStream(uri);
+                if (is != null) {
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    byte[] data = new byte[4096];
+                    int nRead;
+                    while ((nRead = is.read(data, 0, data.length)) != -1) buffer.write(data, 0, nRead);
+                    is.close();
+                    saveBytesToDownloads(buffer.toByteArray(), name);
+                }
+            } catch (Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
+        }
