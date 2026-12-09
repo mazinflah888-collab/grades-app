@@ -1,10 +1,10 @@
 package com.mazin.gradepro.s26;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
-import android.net.Uri;
 import android.os.*;
 import android.print.*;
 import android.util.Base64;
@@ -12,8 +12,10 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import androidx.activity.*;
+import androidx.activity.result.*;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.*;
-import androidx.core.content.*;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.*;
 import com.getcapacitor.*;
@@ -22,12 +24,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class MainActivity extends BridgeActivity {
+    private byte[] pendingBytes;
+    private ActivityResultLauncher<Intent> saveLauncher;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         int bg = Color.parseColor("#f8fafc");
         EdgeToEdge.enable(this, SystemBarStyle.light(bg, bg), SystemBarStyle.light(bg, bg));
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
+            if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
+                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) { if (os != null) os.write(pendingBytes); Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show(); } catch (Exception e) {}
+            }
+            pendingBytes = null;
+        });
         View root = findViewById(android.R.id.content);
         root.setBackgroundColor(bg);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> { Insets s = in.getInsets(WindowInsetsCompat.Type.systemBars()); v.setPadding(s.left, s.top, s.right, s.bottom); return WindowInsetsCompat.CONSUMED; });
@@ -57,33 +68,25 @@ public class MainActivity extends BridgeActivity {
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); }
         });
-        w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) shareFileToApps(u, "GradeBook_Export.xlsx"); });
+        w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) openSaveDialog(u, "GradeBook_Export.xlsx"); });
     }
 
-    private void shareFileToApps(String data, String name) {
+    private void openSaveDialog(String data, String name) {
         runOnUiThread(() -> {
             try {
-                byte[] b = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
+                pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
                 String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
                 fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
                 String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : "application/pdf";
-                File dir = new File(getCacheDir(), "shared");
-                if (!dir.exists()) dir.mkdirs();
-                File out = new File(dir, fn);
-                try (FileOutputStream fos = new FileOutputStream(out)) { fos.write(b); }
-                Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", out);
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType(mime);
-                i.putExtra(Intent.EXTRA_STREAM, uri);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(i, "حفظ في ملفاتي أو مشاركة"));
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(mime); i.putExtra(Intent.EXTRA_TITLE, fn);
+                saveLauncher.launch(i);
             } catch (Exception e) { Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
     public class ProBridge {
         @JavascriptInterface public void haptic() { runOnUiThread(() -> { if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }); }
-        @JavascriptInterface public void saveFile(String d, String n) { shareFileToApps(d, n); }
+        @JavascriptInterface public void saveFile(String d, String n) { openSaveDialog(d, n); }
         @JavascriptInterface public void printExact() { runOnUiThread(() -> { try { PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE); if (pm != null && getBridge() != null && getBridge().getWebView() != null) pm.print("GradeBook", getBridge().getWebView().createPrintDocumentAdapter("GradeBook"), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build()); } catch (Exception e) {} }); }
     }
 }
