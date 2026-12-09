@@ -22,7 +22,7 @@ jobs:
 
       - name: Clean, Extract & Fix UTF-8
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'native-patch.js' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'file_paths.xml' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
@@ -41,15 +41,18 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Inject Zero-Latency UI
+      - name: Build Web & Inject Fix
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
+          mkdir -p public
+          cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
           h = open("index.html", encoding="utf-8").read()
           instant_ui = """<div id="root"><div style="background:#f8fafc;min-height:100vh;font-family:sans-serif;direction:rtl"><div style="background:#1e293b;height:56px;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:bold;font-size:18px">Grade Book</div><div style="padding:16px"><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px"></div></div></div></div>"""
           h = h.replace("<div id=\"root\"></div>", instant_ui)
+          h = h.replace("</body>", "<script src=\"/gradebook-fix.js\"></script></body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
