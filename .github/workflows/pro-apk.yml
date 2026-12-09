@@ -70,6 +70,8 @@ jobs:
             npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
           fi
           npx cap sync android
+          mkdir -p android/app/src/main/res/xml
+          printf "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<paths>\n    <cache-path name=\"shared\" path=\".\" />\n    <files-path name=\"files\" path=\".\" />\n    <external-path name=\"ext\" path=\".\" />\n</paths>\n" > android/app/src/main/res/xml/file_paths.xml
           python3 -c '
           import glob, re
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
@@ -86,7 +88,11 @@ jobs:
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p).read()
           perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
-          open(p, "w").write(t.replace("<application", perms, 1))
+          t = t.replace("<application", perms, 1)
+          if "fileprovider" not in t:
+              prov = "<provider android:name=\"androidx.core.content.FileProvider\" android:authorities=\"${applicationId}.fileprovider\" android:exported=\"false\" android:grantUriPermissions=\"true\"><meta-data android:name=\"android.support.FILE_PROVIDER_PATHS\" android:resource=\"@xml/file_paths\" /></provider>\n    </application>"
+              t = t.replace("</application>", prov)
+          open(p, "w").write(t)
           '
           TARGET_JAVA=$(find android/app/src/main/java -name "MainActivity.java")
           PKG=$(head -n 1 "$TARGET_JAVA")
