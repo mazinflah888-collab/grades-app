@@ -29,7 +29,6 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this, SystemBarStyle.light(bg, bg), SystemBarStyle.light(bg, bg));
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
         View root = findViewById(android.R.id.content);
         root.setBackgroundColor(bg);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
@@ -37,13 +36,11 @@ public class MainActivity extends BridgeActivity {
             v.setPadding(s.left, s.top, s.right, s.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
-
         List<String> p = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.CAMERA);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!p.isEmpty()) ActivityCompat.requestPermissions(this, p.toArray(new String[0]), 1001);
-
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack();
@@ -65,7 +62,6 @@ public class MainActivity extends BridgeActivity {
         ws.setDomStorageEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
-
         w.setWebViewClient(new BridgeWebViewClient(getBridge()) {
             @Override public void onPageStarted(WebView v, String u, Bitmap f) { super.onPageStarted(v, u, f); hook(v); }
             @Override public void onPageFinished(WebView v, String u) { super.onPageFinished(v, u); hook(v); }
@@ -73,9 +69,7 @@ public class MainActivity extends BridgeActivity {
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); }
         });
-        w.setDownloadListener((u, ua, cd, m, l) -> {
-            if (u.startsWith("data:")) saveAnyFile(u, "GradeBook_Export.pdf");
-        });
+        w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) saveAnyFile(u, "GradeBook_Export.pdf"); });
     }
 
     private void hook(WebView w) {
@@ -96,9 +90,7 @@ public class MainActivity extends BridgeActivity {
         try {
             String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
             fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
-            String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :
-                          fn.endsWith(".csv") ? "text/csv" :
-                          fn.endsWith(".json") ? "application/json" : "application/pdf";
+            String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : "application/pdf";
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, fn);
@@ -109,9 +101,7 @@ public class MainActivity extends BridgeActivity {
             }
             final String finalName = fn;
             runOnUiThread(() -> Toast.makeText(this, "تم الحفظ في التنزيلات: " + finalName, Toast.LENGTH_LONG).show());
-        } catch (Exception e) {
-            runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
-        }
+        } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
     }
 
     private void saveAnyFile(String data, String name) {
