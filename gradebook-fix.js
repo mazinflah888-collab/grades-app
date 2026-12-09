@@ -16,6 +16,33 @@
 
   try { window.print = window._doPrint; } catch (e) {}
 
+  setInterval(function() {
+    if (window.Capacitor) {
+      try { window.Capacitor.isNativePlatform = function() { return false; }; } catch (e) {}
+      if (window.Capacitor.Plugins) {
+        if (window.Capacitor.Plugins.Filesystem && !window._fsHooked) {
+          window._fsHooked = true;
+          var origWrite = window.Capacitor.Plugins.Filesystem.writeFile;
+          window.Capacitor.Plugins.Filesystem.writeFile = async function(opts) {
+            if (opts && opts.data && opts.path && window.AndroidPro) {
+              var fn = opts.path.split('/').pop();
+              if (/\.(xlsx|xls|csv|json|pdf|txt)$/i.test(fn)) {
+                var payload = opts.encoding === 'utf8' ? opts.data : ('data:application/octet-stream;base64,' + opts.data);
+                window.AndroidPro.saveFile(payload, fn);
+                return { uri: 'saved://' + fn };
+              }
+            }
+            return origWrite.apply(this, arguments);
+          };
+        }
+        if (window.Capacitor.Plugins.Share && !window._shHooked) {
+          window._shHooked = true;
+          window.Capacitor.Plugins.Share.share = async function() { return { activityType: 'saved' }; };
+        }
+      }
+    }
+  }, 200);
+
   document.addEventListener('click', function(e) {
     var btn = e.target.closest('button, a, [role="button"]');
     if (!btn) return;
@@ -60,4 +87,18 @@
     }
     return origClick.apply(this, arguments);
   };
+
+  try {
+    Object.defineProperty(navigator, 'canShare', { value: function() { return true; }, configurable: true });
+    Object.defineProperty(navigator, 'share', {
+      value: async function(d) {
+        if (d && d.files && d.files[0] && window.AndroidPro) {
+          var r = new FileReader();
+          r.onloadend = function() { window.AndroidPro.saveFile(r.result, d.files[0].name || 'GradeBook.xlsx'); };
+          r.readAsDataURL(d.files[0]);
+        }
+      },
+      configurable: true
+    });
+  } catch (e) {}
 })();
