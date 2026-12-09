@@ -34,7 +34,6 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this, SystemBarStyle.light(bg, bg), SystemBarStyle.light(bg, bg));
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
         saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
             if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
                 try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
@@ -44,7 +43,6 @@ public class MainActivity extends BridgeActivity {
             }
             pendingBytes = null;
         });
-
         View root = findViewById(android.R.id.content);
         root.setBackgroundColor(bg);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
@@ -52,13 +50,11 @@ public class MainActivity extends BridgeActivity {
             v.setPadding(s.left, s.top, s.right, s.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
-
         List<String> p = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.CAMERA);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!p.isEmpty()) ActivityCompat.requestPermissions(this, p.toArray(new String[0]), 1001);
-
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack();
