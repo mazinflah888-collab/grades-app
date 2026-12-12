@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
+import android.net.Uri;
 import android.os.*;
 import android.print.*;
 import android.util.Base64;
@@ -26,6 +27,8 @@ import java.util.*;
 public class MainActivity extends BridgeActivity {
     private byte[] pendingBytes;
     private ActivityResultLauncher<Intent> saveLauncher;
+    private ValueCallback<Uri[]> filePathCallback;
+    private ActivityResultLauncher<Intent> fileChooserLauncher;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -33,22 +36,46 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this, SystemBarStyle.light(bg, bg), SystemBarStyle.light(bg, bg));
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
         saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
             if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
-                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) { if (os != null) os.write(pendingBytes); Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show(); } catch (Exception e) {}
+                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
+                    if (os != null) os.write(pendingBytes);
+                    Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {}
             }
             pendingBytes = null;
         });
+
+        fileChooserLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
+            if (filePathCallback == null) return;
+            Uri[] results = null;
+            if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null) {
+                results = new Uri[]{ res.getData().getData() };
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+        });
+
         View root = findViewById(android.R.id.content);
         root.setBackgroundColor(bg);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> { Insets s = in.getInsets(WindowInsetsCompat.Type.systemBars()); v.setPadding(s.left, s.top, s.right, s.bottom); return WindowInsetsCompat.CONSUMED; });
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
+            Insets s = in.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(s.left, s.top, s.right, s.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+
         List<String> p = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.CAMERA);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) p.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!p.isEmpty()) ActivityCompat.requestPermissions(this, p.toArray(new String[0]), 1001);
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override public void handleOnBackPressed() { if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack(); else moveTaskToBack(true); }
+            @Override public void handleOnBackPressed() {
+                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack();
+                else moveTaskToBack(true);
+            }
         });
     }
 
@@ -65,9 +92,20 @@ public class MainActivity extends BridgeActivity {
         ws.setDomStorageEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
+
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override public void onPermissionRequest(final PermissionRequest r) { runOnUiThread(() -> r.grant(r.getResources())); }
+            @Override public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                fileChooserLauncher.launch(Intent.createChooser(intent, "اختر ملف الاستيراد"));
+                return true;
+            }
         });
+
         w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) openSaveDialog(u, "GradeBook_Export.xlsx"); });
     }
 
@@ -78,7 +116,10 @@ public class MainActivity extends BridgeActivity {
                 String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
                 fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
                 String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : "application/pdf";
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(mime); i.putExtra(Intent.EXTRA_TITLE, fn);
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_TITLE, fn);
                 saveLauncher.launch(i);
             } catch (Exception e) { Toast.makeText(this, "خطأ: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
