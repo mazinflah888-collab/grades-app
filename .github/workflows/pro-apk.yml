@@ -20,13 +20,13 @@ jobs:
           path: release.keystore
           key: permanent-gradepro-release-key-v1
 
-      - name: Clean, Extract & Fix UTF-8
+      - name: Clean, Extract & Optimize ZIP
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'file_paths.xml' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
-          rm -rf tmp_dir
+          rm -rf tmp_dir .aistudio public/assets/aistudio electron electron-builder.json .github/workflows/build-android-apk.yml
           python3 -c '
           import glob
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
