@@ -128,6 +128,24 @@ public class MainActivity extends BridgeActivity {
     public class ProBridge {
         @JavascriptInterface public void haptic() { runOnUiThread(() -> { if (getBridge() != null) getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }); }
         @JavascriptInterface public void saveFile(String d, String n) { openSaveDialog(d, n); }
-        @JavascriptInterface public void printExact() { runOnUiThread(() -> { try { PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE); if (pm != null && getBridge() != null && getBridge().getWebView() != null) pm.print("GradeBook", getBridge().getWebView().createPrintDocumentAdapter("GradeBook"), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build()); } catch (Exception e) {} }); }
+        @JavascriptInterface public void printExact() { printWithOrientation("portrait"); }
+        @JavascriptInterface public void printWithOrientation(String orient) {
+            runOnUiThread(() -> {
+                try {
+                    PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                    if (pm != null && getBridge() != null && getBridge().getWebView() != null) {
+                        PrintAttributes.MediaSize media = "landscape".equalsIgnoreCase(orient)
+                            ? PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                            : PrintAttributes.MediaSize.ISO_A4.asPortrait();
+                        PrintAttributes attrs = new PrintAttributes.Builder()
+                            .setMediaSize(media)
+                            .setResolution(new PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                            .build();
+                        pm.print("GradeBook", getBridge().getWebView().createPrintDocumentAdapter("GradeBook"), attrs);
+                    }
+                } catch (Exception e) {}
+            });
+        }
     }
 }
