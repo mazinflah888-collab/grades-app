@@ -8,19 +8,17 @@
   document.head.appendChild(style);
 
   function getExactOrientation() {
-    var bodyText = document.body.innerText || '';
-    if (bodyText.indexOf('A4 أفقي') !== -1 || bodyText.indexOf('أفقي ·') !== -1 || bodyText.indexOf('landscape') !== -1) {
-      return 'landscape';
-    }
-    if (bodyText.indexOf('A4 عمودي') !== -1 || bodyText.indexOf('عمودي ·') !== -1) {
-      return 'portrait';
-    }
-    var sheets = document.querySelectorAll('div');
-    for (var i = 0; i < sheets.length; i++) {
-      var el = sheets[i];
-      if (el.offsetWidth > 900 && el.offsetHeight > 500 && el.offsetWidth > el.offsetHeight && (el.innerText || '').indexOf('كشف') !== -1) {
-        return 'landscape';
+    var headers = document.querySelectorAll('div, span, p, h1, h2, h3');
+    for (var i = 0; i < headers.length; i++) {
+      if (headers[i].children.length === 0) {
+        var t = headers[i].textContent || '';
+        if (t.indexOf('A4 أفقي') !== -1 || t.indexOf('أفقي ·') !== -1) return 'landscape';
+        if (t.indexOf('A4 عمودي') !== -1 || t.indexOf('عمودي ·') !== -1) return 'portrait';
       }
+    }
+    var tables = document.querySelectorAll('table');
+    for (var j = 0; j < tables.length; j++) {
+      if (tables[j].offsetWidth > 850) return 'landscape';
     }
     return 'portrait';
   }
@@ -42,9 +40,12 @@
 
     var allDivs = document.querySelectorAll('div'), sheets = [];
     for (var i = 0; i < allDivs.length; i++) {
-      var el = allDivs[i], txt = el.innerText || '';
-      if (el.offsetWidth > 650 && el.offsetHeight > 450 && (txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1)) {
-        if (!sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
+      var el = allDivs[i];
+      if (el.offsetWidth > 650 && el.offsetHeight > 450) {
+        var txt = el.textContent || '';
+        if (txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1) {
+          if (!sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
+        }
       }
     }
     if (sheets.length > 0) {
@@ -53,49 +54,76 @@
     }
   }
 
-  function forceNumericKeyboard(el) {
+  function smartKeyboard(el) {
     if (!el || el.tagName !== 'INPUT') return;
-    if (el.type === 'file' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'date' || el.type === 'time') return;
+    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
+    if (['checkbox', 'radio', 'date', 'time', 'search'].indexOf(el.type) !== -1) return;
+
+    var val = (el.value || '').trim();
     var ph = (el.placeholder || '').trim();
-    var cls = (el.className || '');
-    var parentText = (el.closest('td, tr, div') ? el.closest('td, tr, div').innerText : '') || '';
-    if (
-      el.type === 'number' ||
-      el.dataset.isGrade === '1' ||
-      cls.indexOf('text-center') !== -1 ||
-      cls.indexOf('font-mono') !== -1 ||
-      /^[0-9٠-٩\-\.\/]+$/.test(ph) ||
-      (el.closest('td') !== null && parentText.length < 30)
-    ) {
-      el.dataset.isGrade = '1';
+    var aria = (el.getAttribute('aria-label') || el.name || '').toLowerCase();
+
+    var hasArabicOrLetters = /[a-zA-Z\u0600-\u06FF]/.test(val) || /[a-zA-Z\u0600-\u06FF]/.test(ph);
+    var isScheduleOrText = hasArabicOrLetters ||
+      aria.indexOf('name') !== -1 || aria.indexOf('note') !== -1 ||
+      aria.indexOf('subject') !== -1 || aria.indexOf('class') !== -1 ||
+      el.closest('[class*="schedule"], [class*="Schedule"]') !== null;
+
+    if (isScheduleOrText) {
+      el.removeAttribute('inputmode');
+      el.removeAttribute('dir');
+      return;
+    }
+
+    var isGradeCell = el.type === 'number' ||
+      el.getAttribute('inputmode') === 'decimal' ||
+      el.getAttribute('inputmode') === 'numeric' ||
+      (val !== '' && /^[0-9٠-٩\.]+$/.test(val)) ||
+      (ph !== '' && /^[0-9٠-٩\-\.\/]+$/.test(ph));
+
+    if (isGradeCell) {
       el.setAttribute('inputmode', 'decimal');
-      el.setAttribute('pattern', '[0-9]*');
       el.setAttribute('dir', 'ltr');
+    } else {
+      el.removeAttribute('inputmode');
     }
   }
 
-  setInterval(function() {
-    var fileInputs = document.querySelectorAll('input[type="file"]');
-    for (var i = 0; i < fileInputs.length; i++) {
-      if (fileInputs[i].getAttribute('accept') !== '*/*') {
-        fileInputs[i].setAttribute('accept', '*/*');
-      }
-    }
-    var allInputs = document.querySelectorAll('input');
-    for (var j = 0; j < allInputs.length; j++) {
-      forceNumericKeyboard(allInputs[j]);
-    }
-  }, 300);
-
   document.addEventListener('touchstart', function(e) {
-    var inp = e.target.closest('input');
-    if (inp) forceNumericKeyboard(inp);
-  }, true);
+    if (e.target && e.target.tagName === 'INPUT') smartKeyboard(e.target);
+  }, { capture: true, passive: true });
 
   document.addEventListener('focusin', function(e) {
-    var inp = e.target.closest('input');
-    if (inp) forceNumericKeyboard(inp);
+    if (e.target && e.target.tagName === 'INPUT') smartKeyboard(e.target);
   }, true);
+
+  function hookCapacitorOnce() {
+    if (!window.Capacitor) return;
+    try { window.Capacitor.isNativePlatform = function() { return false; }; } catch (e) {}
+    if (window.Capacitor.Plugins) {
+      if (window.Capacitor.Plugins.Filesystem && !window._fsHooked) {
+        window._fsHooked = true;
+        var origWrite = window.Capacitor.Plugins.Filesystem.writeFile;
+        window.Capacitor.Plugins.Filesystem.writeFile = async function(opts) {
+          if (opts && opts.data && opts.path && window.AndroidPro) {
+            var fn = opts.path.split('/').pop();
+            if (/\.(xlsx|xls|csv|json|pdf|txt)$/i.test(fn)) {
+              var payload = opts.encoding === 'utf8' ? opts.data : ('data:application/octet-stream;base64,' + opts.data);
+              window.AndroidPro.saveFile(payload, fn);
+              return { uri: 'saved://' + fn };
+            }
+          }
+          return origWrite.apply(this, arguments);
+        };
+      }
+      if (window.Capacitor.Plugins.Share && !window._shHooked) {
+        window._shHooked = true;
+        window.Capacitor.Plugins.Share.share = async function() { return { activityType: 'saved' }; };
+      }
+    }
+  }
+  setTimeout(hookCapacitorOnce, 800);
+  setTimeout(hookCapacitorOnce, 2500);
 
   var lock = false;
   window._doPrint = function() {
@@ -115,37 +143,10 @@
 
   try { window.print = window._doPrint; } catch (e) {}
 
-  setInterval(function() {
-    if (window.Capacitor) {
-      try { window.Capacitor.isNativePlatform = function() { return false; }; } catch (e) {}
-      if (window.Capacitor.Plugins) {
-        if (window.Capacitor.Plugins.Filesystem && !window._fsHooked) {
-          window._fsHooked = true;
-          var origWrite = window.Capacitor.Plugins.Filesystem.writeFile;
-          window.Capacitor.Plugins.Filesystem.writeFile = async function(opts) {
-            if (opts && opts.data && opts.path && window.AndroidPro) {
-              var fn = opts.path.split('/').pop();
-              if (/\.(xlsx|xls|csv|json|pdf|txt)$/i.test(fn)) {
-                var payload = opts.encoding === 'utf8' ? opts.data : ('data:application/octet-stream;base64,' + opts.data);
-                window.AndroidPro.saveFile(payload, fn);
-                return { uri: 'saved://' + fn };
-              }
-            }
-            return origWrite.apply(this, arguments);
-          };
-        }
-        if (window.Capacitor.Plugins.Share && !window._shHooked) {
-          window._shHooked = true;
-          window.Capacitor.Plugins.Share.share = async function() { return { activityType: 'saved' }; };
-        }
-      }
-    }
-  }, 200);
-
   document.addEventListener('click', function(e) {
-    var inp = e.target.closest('input[type="file"]');
-    if (inp) inp.setAttribute('accept', '*/*');
-
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') {
+      e.target.setAttribute('accept', '*/*');
+    }
     var btn = e.target.closest('button, a, [role="button"]');
     if (!btn) return;
     if (window.AndroidPro) window.AndroidPro.haptic();
