@@ -3,15 +3,115 @@
   window._gbFix = true;
 
   var style = document.createElement('style');
-  style.innerHTML = '@media print{@page{size:A4;margin:8mm}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print{display:none!important}body{background:#fff!important;zoom:0.85}}';
+  style.id = '_gb_print_style';
+  style.innerHTML = `
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+        forced-color-adjust: none !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      header, nav, aside, button, .no-print, [role="tablist"] {
+        display: none !important;
+      }
+    }
+  `;
   document.head.appendChild(style);
+
+  function getExactOrientation() {
+    var bodyText = document.body.innerText || '';
+    if (bodyText.indexOf('A4 أفقي') !== -1 || bodyText.indexOf('أفقي ·') !== -1 || bodyText.indexOf('landscape') !== -1) {
+      return 'landscape';
+    }
+    if (bodyText.indexOf('A4 عمودي') !== -1 || bodyText.indexOf('عمودي ·') !== -1) {
+      return 'portrait';
+    }
+    var sheets = document.querySelectorAll('div');
+    for (var i = 0; i < sheets.length; i++) {
+      var el = sheets[i];
+      if (el.offsetWidth > 900 && el.offsetHeight > 500 && el.offsetWidth > el.offsetHeight && (el.innerText || '').indexOf('كشف') !== -1) {
+        return 'landscape';
+      }
+    }
+    return 'portrait';
+  }
+
+  function applyPageSetup(orient) {
+    var dyn = document.getElementById('_gb_dyn_page');
+    if (!dyn) {
+      dyn = document.createElement('style');
+      dyn.id = '_gb_dyn_page';
+      document.head.appendChild(dyn);
+    }
+    var w = orient === 'landscape' ? '297mm' : '210mm';
+    var h = orient === 'landscape' ? '210mm' : '297mm';
+    dyn.innerHTML = '@media print { @page { size: ' + w + ' ' + h + '; margin: 0mm !important; } html, body { width: ' + w + ' !important; min-width: ' + w + ' !important; } }';
+  }
+
+  function forceNumericKeyboard(el) {
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type === 'file' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'date' || el.type === 'time') return;
+    var ph = (el.placeholder || '').trim();
+    var cls = (el.className || '');
+    var parentText = (el.closest('td, tr, div') ? el.closest('td, tr, div').innerText : '') || '';
+    if (
+      el.type === 'number' ||
+      el.dataset.isGrade === '1' ||
+      cls.indexOf('text-center') !== -1 ||
+      cls.indexOf('font-mono') !== -1 ||
+      /^[0-9٠-٩\-\.\/]+$/.test(ph) ||
+      (el.closest('td') !== null && parentText.length < 30)
+    ) {
+      el.dataset.isGrade = '1';
+      el.setAttribute('inputmode', 'decimal');
+      el.setAttribute('pattern', '[0-9]*');
+      el.setAttribute('dir', 'ltr');
+    }
+  }
+
+  setInterval(function() {
+    var fileInputs = document.querySelectorAll('input[type="file"]');
+    for (var i = 0; i < fileInputs.length; i++) {
+      if (fileInputs[i].getAttribute('accept') !== '*/*') {
+        fileInputs[i].setAttribute('accept', '*/*');
+      }
+    }
+    var allInputs = document.querySelectorAll('input');
+    for (var j = 0; j < allInputs.length; j++) {
+      forceNumericKeyboard(allInputs[j]);
+    }
+  }, 300);
+
+  document.addEventListener('touchstart', function(e) {
+    var inp = e.target.closest('input');
+    if (inp) forceNumericKeyboard(inp);
+  }, true);
+
+  document.addEventListener('focusin', function(e) {
+    var inp = e.target.closest('input');
+    if (inp) forceNumericKeyboard(inp);
+  }, true);
 
   var lock = false;
   window._doPrint = function() {
     if (lock) return;
     lock = true;
     setTimeout(function() { lock = false; }, 1500);
-    if (window.AndroidPro) window.AndroidPro.printExact();
+    var orient = getExactOrientation();
+    applyPageSetup(orient);
+    setTimeout(function() {
+      if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
+        window.AndroidPro.printWithOrientation(orient);
+      } else if (window.AndroidPro && window.AndroidPro.printExact) {
+        window.AndroidPro.printExact();
+      }
+    }, 80);
   };
 
   try { window.print = window._doPrint; } catch (e) {}
@@ -44,6 +144,9 @@
   }, 200);
 
   document.addEventListener('click', function(e) {
+    var inp = e.target.closest('input[type="file"]');
+    if (inp) inp.setAttribute('accept', '*/*');
+
     var btn = e.target.closest('button, a, [role="button"]');
     if (!btn) return;
     if (window.AndroidPro) window.AndroidPro.haptic();
@@ -57,15 +160,18 @@
   URL.createObjectURL = function(blob) {
     if (blob instanceof Blob && blob.size > 0 && window.AndroidPro) {
       var t = (blob.type || '').toLowerCase();
-      var ext = '.xlsx';
-      if (t.indexOf('csv') !== -1) ext = '.csv';
+      var ext = '';
+      if (t.indexOf('spreadsheet') !== -1 || t.indexOf('excel') !== -1) ext = '.xlsx';
+      else if (t.indexOf('csv') !== -1) ext = '.csv';
       else if (t.indexOf('json') !== -1) ext = '.json';
       else if (t.indexOf('pdf') !== -1) ext = '.pdf';
-      var fr = new FileReader();
-      fr.onloadend = function() {
-        window.AndroidPro.saveFile(fr.result, 'GradeBook_' + Date.now() + ext);
-      };
-      fr.readAsDataURL(blob);
+      if (ext !== '') {
+        var fr = new FileReader();
+        fr.onloadend = function() {
+          window.AndroidPro.saveFile(fr.result, 'GradeBook_' + Date.now() + ext);
+        };
+        fr.readAsDataURL(blob);
+      }
     }
     return origCreate.apply(this, arguments);
   };
@@ -73,17 +179,19 @@
   var origClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function() {
     if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
-      var fn = this.download || ('GradeBook_' + Date.now() + '.xlsx');
-      if (this.href.startsWith('data:')) {
-        window.AndroidPro.saveFile(this.href, fn);
+      var fn = this.download || '';
+      if (/\.(xlsx|xls|csv|json|pdf)$/i.test(fn)) {
+        if (this.href.startsWith('data:')) {
+          window.AndroidPro.saveFile(this.href, fn);
+          return;
+        }
+        fetch(this.href).then(function(r) { return r.blob(); }).then(function(b) {
+          var fr = new FileReader();
+          fr.onloadend = function() { window.AndroidPro.saveFile(fr.result, fn); };
+          fr.readAsDataURL(b);
+        });
         return;
       }
-      fetch(this.href).then(function(r) { return r.blob(); }).then(function(b) {
-        var fr = new FileReader();
-        fr.onloadend = function() { window.AndroidPro.saveFile(fr.result, fn); };
-        fr.readAsDataURL(b);
-      });
-      return;
     }
     return origClick.apply(this, arguments);
   };
