@@ -4,24 +4,7 @@
 
   var style = document.createElement('style');
   style.id = '_gb_print_style';
-  style.innerHTML = `
-    @media print {
-      * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-        color-adjust: exact !important;
-        forced-color-adjust: none !important;
-      }
-      html, body {
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #ffffff !important;
-      }
-      header, nav, aside, button, .no-print, [role="tablist"] {
-        display: none !important;
-      }
-    }
-  `;
+  style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
   function getExactOrientation() {
@@ -51,7 +34,23 @@
     }
     var w = orient === 'landscape' ? '297mm' : '210mm';
     var h = orient === 'landscape' ? '210mm' : '297mm';
-    dyn.innerHTML = '@media print { @page { size: ' + w + ' ' + h + '; margin: 0mm !important; } html, body { width: ' + w + ' !important; min-width: ' + w + ' !important; } }';
+    var maxH = orient === 'landscape' ? '208mm' : '295mm';
+    dyn.innerHTML = '@media print{@page{size:' + w + ' ' + h + ';margin:0mm!important}html,body{width:' + w + '!important;min-width:' + w + '!important;height:auto!important}._gb_sheet_box{height:' + maxH + '!important;max-height:' + maxH + '!important;overflow:hidden!important}}';
+
+    document.querySelectorAll('._gb_last_sheet').forEach(function(e) { e.classList.remove('_gb_last_sheet'); });
+    document.querySelectorAll('._gb_sheet_box').forEach(function(e) { e.classList.remove('_gb_sheet_box'); });
+
+    var allDivs = document.querySelectorAll('div'), sheets = [];
+    for (var i = 0; i < allDivs.length; i++) {
+      var el = allDivs[i], txt = el.innerText || '';
+      if (el.offsetWidth > 650 && el.offsetHeight > 450 && (txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1)) {
+        if (!sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
+      }
+    }
+    if (sheets.length > 0) {
+      sheets.forEach(function(s) { s.classList.add('_gb_sheet_box'); });
+      sheets[sheets.length - 1].classList.add('_gb_last_sheet');
+    }
   }
 
   function forceNumericKeyboard(el) {
