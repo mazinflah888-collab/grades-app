@@ -7,45 +7,74 @@
   style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
-  function getExactOrientation() {
-    var headers = document.querySelectorAll('div, span, p, h1, h2, h3');
-    for (var i = 0; i < headers.length; i++) {
-      if (headers[i].children.length === 0) {
-        var t = headers[i].textContent || '';
+  var lastBadge = -1;
+  function getBadgeCount() {
+    var h = document.querySelector('header');
+    if (!h) return 0;
+    var s = h.querySelectorAll('span');
+    for (var i = 0; i < s.length; i++) {
+      var t = (s[i].textContent || '').trim();
+      if (/^[0-9]+$/.test(t) && s[i].closest('button')) return parseInt(t, 10) || 0;
+    }
+    return 0;
+  }
+
+  function initNotifs() {
+    try {
+      var N = function(title, opts) {
+        var b = (opts && opts.body) ? opts.body : '';
+        if (window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative(String(title || 'Grade Book'), String(b), Math.max(1, getBadgeCount()));
+      };
+      N.permission = 'granted';
+      N.requestPermission = function(cb) { if (typeof cb === 'function') cb('granted'); return Promise.resolve('granted'); };
+      window.Notification = N;
+    } catch (e) {}
+
+    var h = document.querySelector('header');
+    if (h && !window._gbObs) {
+      window._gbObs = true;
+      lastBadge = getBadgeCount();
+      if (lastBadge > 0 && window.AndroidPro) window.AndroidPro.notifyNative('Grade Book', 'لديك ' + lastBadge + ' تنبيهات غير مقروءة', lastBadge);
+      new MutationObserver(function() {
+        var c = getBadgeCount();
+        if (c !== lastBadge) {
+          if (c > lastBadge && window.AndroidPro) window.AndroidPro.notifyNative('تنبيه جديد - Grade Book', 'لديك ' + c + ' تنبيهات غير مقروءة', c);
+          else if (c === 0 && window.AndroidPro) window.AndroidPro.notifyNative('', '', 0);
+          lastBadge = c;
+        }
+      }).observe(h, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  setTimeout(initNotifs, 1200);
+  setTimeout(initNotifs, 3500);
+
+  function getOrient() {
+    var h = document.querySelectorAll('div, span, p, h1, h2, h3');
+    for (var i = 0; i < h.length; i++) {
+      if (h[i].children.length === 0) {
+        var t = h[i].textContent || '';
         if (t.indexOf('A4 أفقي') !== -1 || t.indexOf('أفقي ·') !== -1) return 'landscape';
         if (t.indexOf('A4 عمودي') !== -1 || t.indexOf('عمودي ·') !== -1) return 'portrait';
       }
     }
-    var tables = document.querySelectorAll('table');
-    for (var j = 0; j < tables.length; j++) {
-      if (tables[j].offsetWidth > 850) return 'landscape';
-    }
+    var tb = document.querySelectorAll('table');
+    for (var j = 0; j < tb.length; j++) if (tb[j].offsetWidth > 850) return 'landscape';
     return 'portrait';
   }
 
-  function applyPageSetup(orient) {
-    var dyn = document.getElementById('_gb_dyn_page');
-    if (!dyn) {
-      dyn = document.createElement('style');
-      dyn.id = '_gb_dyn_page';
-      document.head.appendChild(dyn);
-    }
-    var w = orient === 'landscape' ? '297mm' : '210mm';
-    var h = orient === 'landscape' ? '210mm' : '297mm';
-    var maxH = orient === 'landscape' ? '208mm' : '295mm';
-    dyn.innerHTML = '@media print{@page{size:' + w + ' ' + h + ';margin:0mm!important}html,body{width:' + w + '!important;min-width:' + w + '!important;height:auto!important}._gb_sheet_box{height:' + maxH + '!important;max-height:' + maxH + '!important;overflow:hidden!important}}';
-
+  function setPage(o) {
+    var d = document.getElementById('_gb_dyn_page');
+    if (!d) { d = document.createElement('style'); d.id = '_gb_dyn_page'; document.head.appendChild(d); }
+    var w = o === 'landscape' ? '297mm' : '210mm', h = o === 'landscape' ? '210mm' : '297mm', mh = o === 'landscape' ? '208mm' : '295mm';
+    d.innerHTML = '@media print{@page{size:' + w + ' ' + h + ';margin:0mm!important}html,body{width:' + w + '!important;min-width:' + w + '!important;height:auto!important}._gb_sheet_box{height:' + mh + '!important;max-height:' + mh + '!important;overflow:hidden!important}}';
     document.querySelectorAll('._gb_last_sheet').forEach(function(e) { e.classList.remove('_gb_last_sheet'); });
     document.querySelectorAll('._gb_sheet_box').forEach(function(e) { e.classList.remove('_gb_sheet_box'); });
-
-    var allDivs = document.querySelectorAll('div'), sheets = [];
-    for (var i = 0; i < allDivs.length; i++) {
-      var el = allDivs[i];
+    var divs = document.querySelectorAll('div'), sheets = [];
+    for (var i = 0; i < divs.length; i++) {
+      var el = divs[i];
       if (el.offsetWidth > 650 && el.offsetHeight > 450) {
         var txt = el.textContent || '';
-        if (txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1) {
-          if (!sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
-        }
+        if ((txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1) && !sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
       }
     }
     if (sheets.length > 0) {
@@ -54,156 +83,77 @@
     }
   }
 
-  function smartKeyboard(el) {
+  function fixKb(el) {
     if (!el || el.tagName !== 'INPUT') return;
     if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
     if (['checkbox', 'radio', 'date', 'time', 'search'].indexOf(el.type) !== -1) return;
-
-    var origMode = (el.getAttribute('inputmode') || '').toLowerCase();
-    if (origMode === 'decimal' || origMode === 'numeric' || el.type === 'number') {
-      el.setAttribute('inputmode', 'decimal');
-      el.setAttribute('dir', 'ltr');
-      return;
-    }
-
-    var val = (el.value || '').trim();
-    var ph = (el.placeholder || '').trim();
-    var cls = (el.className || '');
-
-    var hasLetters = /[a-zA-Z\u0600-\u06FF]/.test(val) || /[a-zA-Z\u0600-\u06FF]/.test(ph);
-    if (hasLetters) {
-      el.removeAttribute('inputmode');
-      return;
-    }
-
-    var isGrade = (val !== '' && /^[0-9٠-٩\.]+$/.test(val)) ||
-                  (ph !== '' && /^[0-9٠-٩\-\.\/]+$/.test(ph)) ||
-                  (cls.indexOf('text-center') !== -1 && (el.maxLength > 0 && el.maxLength <= 6 || cls.indexOf('w-1') !== -1 || cls.indexOf('w-2') !== -1));
-
-    if (isGrade) {
-      el.setAttribute('inputmode', 'decimal');
-      el.setAttribute('dir', 'ltr');
+    var m = (el.getAttribute('inputmode') || '').toLowerCase();
+    if (m === 'decimal' || m === 'numeric' || el.type === 'number') { el.setAttribute('inputmode', 'decimal'); el.setAttribute('dir', 'ltr'); return; }
+    var v = (el.value || '').trim(), p = (el.placeholder || '').trim(), c = (el.className || '');
+    if (/[a-zA-Z\u0600-\u06FF]/.test(v) || /[a-zA-Z\u0600-\u06FF]/.test(p)) { el.removeAttribute('inputmode'); return; }
+    if ((v !== '' && /^[0-9٠-٩\.]+$/.test(v)) || (p !== '' && /^[0-9٠-٩\-\.\/]+$/.test(p)) || (c.indexOf('text-center') !== -1 && (el.maxLength > 0 && el.maxLength <= 6 || c.indexOf('w-1') !== -1 || c.indexOf('w-2') !== -1))) {
+      el.setAttribute('inputmode', 'decimal'); el.setAttribute('dir', 'ltr');
     }
   }
+  document.addEventListener('touchstart', function(e) { if (e.target && e.target.tagName === 'INPUT') fixKb(e.target); }, { capture: true, passive: true });
+  document.addEventListener('focusin', function(e) { if (e.target && e.target.tagName === 'INPUT') fixKb(e.target); }, true);
 
-  document.addEventListener('touchstart', function(e) {
-    if (e.target && e.target.tagName === 'INPUT') smartKeyboard(e.target);
-  }, { capture: true, passive: true });
-
-  document.addEventListener('focusin', function(e) {
-    if (e.target && e.target.tagName === 'INPUT') smartKeyboard(e.target);
-  }, true);
-
-  function hookCapacitorOnce() {
+  function hookCap() {
     if (!window.Capacitor) return;
     try { window.Capacitor.isNativePlatform = function() { return false; }; } catch (e) {}
-    if (window.Capacitor.Plugins) {
-      if (window.Capacitor.Plugins.Filesystem && !window._fsHooked) {
-        window._fsHooked = true;
-        var origWrite = window.Capacitor.Plugins.Filesystem.writeFile;
-        window.Capacitor.Plugins.Filesystem.writeFile = async function(opts) {
-          if (opts && opts.data && opts.path && window.AndroidPro) {
-            var fn = opts.path.split('/').pop();
-            if (/\.(xlsx|xls|csv|json|pdf|txt)$/i.test(fn)) {
-              var payload = opts.encoding === 'utf8' ? opts.data : ('data:application/octet-stream;base64,' + opts.data);
-              window.AndroidPro.saveFile(payload, fn);
-              return { uri: 'saved://' + fn };
-            }
-          }
-          return origWrite.apply(this, arguments);
-        };
-      }
-      if (window.Capacitor.Plugins.Share && !window._shHooked) {
-        window._shHooked = true;
-        window.Capacitor.Plugins.Share.share = async function() { return { activityType: 'saved' }; };
-      }
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem && !window._fsH) {
+      window._fsH = true;
+      var ow = window.Capacitor.Plugins.Filesystem.writeFile;
+      window.Capacitor.Plugins.Filesystem.writeFile = async function(o) {
+        if (o && o.data && o.path && window.AndroidPro) {
+          var fn = o.path.split('/').pop();
+          if (/\.(xlsx|xls|csv|json|pdf)$/i.test(fn)) { window.AndroidPro.saveFile(o.encoding === 'utf8' ? o.data : ('data:application/octet-stream;base64,' + o.data), fn); return { uri: 'saved://' + fn }; }
+        }
+        return ow.apply(this, arguments);
+      };
     }
   }
-  setTimeout(hookCapacitorOnce, 800);
-  setTimeout(hookCapacitorOnce, 2500);
+  setTimeout(hookCap, 800); setTimeout(hookCap, 2500);
 
   var lock = false;
   window._doPrint = function() {
-    if (lock) return;
-    lock = true;
-    setTimeout(function() { lock = false; }, 1500);
-    var orient = getExactOrientation();
-    applyPageSetup(orient);
-    setTimeout(function() {
-      if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
-        window.AndroidPro.printWithOrientation(orient);
-      } else if (window.AndroidPro && window.AndroidPro.printExact) {
-        window.AndroidPro.printExact();
-      }
-    }, 80);
+    if (lock) return; lock = true; setTimeout(function() { lock = false; }, 1500);
+    var o = getOrient(); setPage(o);
+    setTimeout(function() { if (window.AndroidPro) window.AndroidPro.printWithOrientation(o); }, 80);
   };
-
   try { window.print = window._doPrint; } catch (e) {}
 
   document.addEventListener('click', function(e) {
-    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') {
-      e.target.setAttribute('accept', '*/*');
-    }
-    var btn = e.target.closest('button, a, [role="button"]');
-    if (!btn) return;
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') e.target.setAttribute('accept', '*/*');
+    var b = e.target.closest('button, a, [role="button"]'); if (!b) return;
     if (window.AndroidPro) window.AndroidPro.haptic();
-    var txt = (btn.innerText || btn.title || btn.getAttribute('aria-label') || '').toLowerCase();
-    if (txt.indexOf('طباعة') !== -1 || txt.indexOf('اطبع') !== -1 || txt.indexOf('print') !== -1) {
-      setTimeout(window._doPrint, 200);
-    }
+    var t = (b.innerText || b.title || b.getAttribute('aria-label') || '').toLowerCase();
+    if (t.indexOf('طباعة') !== -1 || t.indexOf('اطبع') !== -1 || t.indexOf('print') !== -1) setTimeout(window._doPrint, 200);
   }, true);
 
-  var origCreate = URL.createObjectURL;
-  URL.createObjectURL = function(blob) {
-    if (blob instanceof Blob && blob.size > 0 && window.AndroidPro) {
-      var t = (blob.type || '').toLowerCase();
-      var ext = '';
+  var oc = URL.createObjectURL;
+  URL.createObjectURL = function(b) {
+    if (b instanceof Blob && b.size > 0 && window.AndroidPro) {
+      var t = (b.type || '').toLowerCase(), ext = '';
       if (t.indexOf('spreadsheet') !== -1 || t.indexOf('excel') !== -1) ext = '.xlsx';
       else if (t.indexOf('csv') !== -1) ext = '.csv';
       else if (t.indexOf('json') !== -1) ext = '.json';
       else if (t.indexOf('pdf') !== -1) ext = '.pdf';
-      if (ext !== '') {
-        var fr = new FileReader();
-        fr.onloadend = function() {
-          window.AndroidPro.saveFile(fr.result, 'GradeBook_' + Date.now() + ext);
-        };
-        fr.readAsDataURL(blob);
-      }
+      if (ext) { var r = new FileReader(); r.onloadend = function() { window.AndroidPro.saveFile(r.result, 'GradeBook_' + Date.now() + ext); }; r.readAsDataURL(b); }
     }
-    return origCreate.apply(this, arguments);
+    return oc.apply(this, arguments);
   };
 
-  var origClick = HTMLAnchorElement.prototype.click;
+  var ok = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function() {
     if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
       var fn = this.download || '';
       if (/\.(xlsx|xls|csv|json|pdf)$/i.test(fn)) {
-        if (this.href.startsWith('data:')) {
-          window.AndroidPro.saveFile(this.href, fn);
-          return;
-        }
-        fetch(this.href).then(function(r) { return r.blob(); }).then(function(b) {
-          var fr = new FileReader();
-          fr.onloadend = function() { window.AndroidPro.saveFile(fr.result, fn); };
-          fr.readAsDataURL(b);
-        });
+        if (this.href.startsWith('data:')) { window.AndroidPro.saveFile(this.href, fn); return; }
+        fetch(this.href).then(function(r) { return r.blob(); }).then(function(b) { var r = new FileReader(); r.onloadend = function() { window.AndroidPro.saveFile(r.result, fn); }; r.readAsDataURL(b); });
         return;
       }
     }
-    return origClick.apply(this, arguments);
+    return ok.apply(this, arguments);
   };
-
-  try {
-    Object.defineProperty(navigator, 'canShare', { value: function() { return true; }, configurable: true });
-    Object.defineProperty(navigator, 'share', {
-      value: async function(d) {
-        if (d && d.files && d.files[0] && window.AndroidPro) {
-          var r = new FileReader();
-          r.onloadend = function() { window.AndroidPro.saveFile(r.result, d.files[0].name || 'GradeBook.xlsx'); };
-          r.readAsDataURL(d.files[0]);
-        }
-      },
-      configurable: true
-    });
-  } catch (e) {}
 })();
