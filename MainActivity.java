@@ -89,7 +89,7 @@ public class MainActivity extends BridgeActivity {
                 fileChooserLauncher.launch(Intent.createChooser(i, "اختر ملف الاستيراد")); return true;
             }
         });
-        w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) openSaveDialog(u, "GradeBook_Export.xlsx"); });
+        w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) openSaveDialog(u, u.startsWith("data:image/png") ? "GradeBook_Chart.png" : "GradeBook_Export.xlsx"); });
     }
 
     private void openSaveDialog(String data, String name) {
@@ -98,7 +98,7 @@ public class MainActivity extends BridgeActivity {
                 pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
                 String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
                 fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
-                String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : "application/pdf";
+                String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : fn.endsWith(".png") ? "image/png" : (fn.endsWith(".jpg") || fn.endsWith(".jpeg")) ? "image/jpeg" : "application/pdf";
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(mime); i.putExtra(Intent.EXTRA_TITLE, fn);
                 saveLauncher.launch(i);
             } catch (Exception e) {}
