@@ -59,33 +59,30 @@
     if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
     if (['checkbox', 'radio', 'date', 'time', 'search'].indexOf(el.type) !== -1) return;
 
-    var val = (el.value || '').trim();
-    var ph = (el.placeholder || '').trim();
-    var aria = (el.getAttribute('aria-label') || el.name || '').toLowerCase();
-
-    var hasArabicOrLetters = /[a-zA-Z\u0600-\u06FF]/.test(val) || /[a-zA-Z\u0600-\u06FF]/.test(ph);
-    var isScheduleOrText = hasArabicOrLetters ||
-      aria.indexOf('name') !== -1 || aria.indexOf('note') !== -1 ||
-      aria.indexOf('subject') !== -1 || aria.indexOf('class') !== -1 ||
-      el.closest('[class*="schedule"], [class*="Schedule"]') !== null;
-
-    if (isScheduleOrText) {
-      el.removeAttribute('inputmode');
-      el.removeAttribute('dir');
+    var origMode = (el.getAttribute('inputmode') || '').toLowerCase();
+    if (origMode === 'decimal' || origMode === 'numeric' || el.type === 'number') {
+      el.setAttribute('inputmode', 'decimal');
+      el.setAttribute('dir', 'ltr');
       return;
     }
 
-    var isGradeCell = el.type === 'number' ||
-      el.getAttribute('inputmode') === 'decimal' ||
-      el.getAttribute('inputmode') === 'numeric' ||
-      (val !== '' && /^[0-9٠-٩\.]+$/.test(val)) ||
-      (ph !== '' && /^[0-9٠-٩\-\.\/]+$/.test(ph));
+    var val = (el.value || '').trim();
+    var ph = (el.placeholder || '').trim();
+    var cls = (el.className || '');
 
-    if (isGradeCell) {
+    var hasLetters = /[a-zA-Z\u0600-\u06FF]/.test(val) || /[a-zA-Z\u0600-\u06FF]/.test(ph);
+    if (hasLetters) {
+      el.removeAttribute('inputmode');
+      return;
+    }
+
+    var isGrade = (val !== '' && /^[0-9٠-٩\.]+$/.test(val)) ||
+                  (ph !== '' && /^[0-9٠-٩\-\.\/]+$/.test(ph)) ||
+                  (cls.indexOf('text-center') !== -1 && (el.maxLength > 0 && el.maxLength <= 6 || cls.indexOf('w-1') !== -1 || cls.indexOf('w-2') !== -1));
+
+    if (isGrade) {
       el.setAttribute('inputmode', 'decimal');
       el.setAttribute('dir', 'ltr');
-    } else {
-      el.removeAttribute('inputmode');
     }
   }
 
