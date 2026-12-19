@@ -45,8 +45,7 @@
       }).observe(h, { childList: true, subtree: true, characterData: true });
     }
   }
-  setTimeout(initNotifs, 1200);
-  setTimeout(initNotifs, 3500);
+  setTimeout(initNotifs, 1200); setTimeout(initNotifs, 3500);
 
   function getOrient() {
     var h = document.querySelectorAll('div, span, p, h1, h2, h3');
@@ -107,7 +106,7 @@
       window.Capacitor.Plugins.Filesystem.writeFile = async function(o) {
         if (o && o.data && o.path && window.AndroidPro) {
           var fn = o.path.split('/').pop();
-          if (/\.(xlsx|xls|csv|json|pdf)$/i.test(fn)) { window.AndroidPro.saveFile(o.encoding === 'utf8' ? o.data : ('data:application/octet-stream;base64,' + o.data), fn); return { uri: 'saved://' + fn }; }
+          if (/\.(xlsx|xls|csv|json|pdf|png|jpg|jpeg)$/i.test(fn)) { window.AndroidPro.saveFile(o.encoding === 'utf8' ? o.data : ('data:application/octet-stream;base64,' + o.data), fn); return { uri: 'saved://' + fn }; }
         }
         return ow.apply(this, arguments);
       };
@@ -139,6 +138,8 @@
       else if (t.indexOf('csv') !== -1) ext = '.csv';
       else if (t.indexOf('json') !== -1) ext = '.json';
       else if (t.indexOf('pdf') !== -1) ext = '.pdf';
+      else if (t.indexOf('png') !== -1) ext = '.png';
+      else if (t.indexOf('jpeg') !== -1 || t.indexOf('jpg') !== -1) ext = '.jpg';
       if (ext) { var r = new FileReader(); r.onloadend = function() { window.AndroidPro.saveFile(r.result, 'GradeBook_' + Date.now() + ext); }; r.readAsDataURL(b); }
     }
     return oc.apply(this, arguments);
@@ -148,7 +149,8 @@
   HTMLAnchorElement.prototype.click = function() {
     if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
       var fn = this.download || '';
-      if (/\.(xlsx|xls|csv|json|pdf)$/i.test(fn)) {
+      if (!fn && this.href.startsWith('data:image/png')) fn = 'GradeBook_Chart_' + Date.now() + '.png';
+      if (/\.(xlsx|xls|csv|json|pdf|png|jpg|jpeg)$/i.test(fn)) {
         if (this.href.startsWith('data:')) { window.AndroidPro.saveFile(this.href, fn); return; }
         fetch(this.href).then(function(r) { return r.blob(); }).then(function(b) { var r = new FileReader(); r.onloadend = function() { window.AndroidPro.saveFile(r.result, fn); }; r.readAsDataURL(b); });
         return;
