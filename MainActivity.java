@@ -60,7 +60,7 @@ public class MainActivity extends BridgeActivity {
         View root = findViewById(android.R.id.content);
         root.setBackgroundColor(bg);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
-            Insets s = in.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets s = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             v.setPadding(s.left, s.top, s.right, s.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
