@@ -29,7 +29,7 @@ public class MainActivity extends BridgeActivity {
     private ActivityResultLauncher<Intent> saveLauncher;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<Intent> fileChooserLauncher;
-    private static final String CHANNEL_ID = "gradebook_alerts_v1";
+    private static final String CHANNEL_ID = "gradebook_pro_alerts";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -38,7 +38,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تنبيهات سجل الدرجات", NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تنبيهات Grade Book", NotificationManager.IMPORTANCE_HIGH);
+            ch.enableLights(true); ch.setLightColor(Color.parseColor("#1e293b"));
             ch.enableVibration(true); ch.setShowBadge(true);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -66,7 +67,6 @@ public class MainActivity extends BridgeActivity {
             @Override public void handleOnBackPressed() { if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack(); else moveTaskToBack(true); }
         });
     }
-
     @Override
     public void onStart() {
         super.onStart();
@@ -98,7 +98,7 @@ public class MainActivity extends BridgeActivity {
                 pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
                 String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
                 fn = fn.replaceAll("[\\\\/:*?\"<>|]", "_");
-                String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : fn.endsWith(".png") ? "image/png" : (fn.endsWith(".jpg") || fn.endsWith(".jpeg")) ? "image/jpeg" : "application/pdf";
+                String mime = fn.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : fn.endsWith(".csv") ? "text/csv" : fn.endsWith(".json") ? "application/json" : fn.endsWith(".png") ? "image/png" : "application/pdf";
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(mime); i.putExtra(Intent.EXTRA_TITLE, fn);
                 saveLauncher.launch(i);
             } catch (Exception e) {}
@@ -115,9 +115,17 @@ public class MainActivity extends BridgeActivity {
                     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                     if (nm == null) return;
                     if (c <= 0 && (t == null || t.isEmpty())) { nm.cancelAll(); return; }
-                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID).setSmallIcon(getApplicationInfo().icon).setContentTitle((t != null && !t.isEmpty()) ? t : "Grade Book").setContentText((b != null && !b.isEmpty()) ? b : "لديك تنبيهات جديدة").setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL).setAutoCancel(true).setContentIntent(pi);
-                    nm.notify((int) (System.currentTimeMillis() % 100000), nb.build());
+                    String title = (t != null && !t.isEmpty()) ? t : "Grade Book";
+                    String body = (b != null && !b.isEmpty()) ? b : "لديك تنبيهات أكاديمية جديدة في سجل الدرجات";
+                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), getApplicationInfo().icon);
+                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID)
+                        .setSmallIcon(getApplicationInfo().icon).setLargeIcon(largeIcon).setColor(Color.parseColor("#1e293b")).setSubText("سجل الدرجات الذكي")
+                        .setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title))
+                        .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL)
+                        .setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).addAction(0, "فتح السجل", pi).setAutoCancel(true).setContentIntent(pi);
+                    nm.notify(1001, nb.build());
                 } catch (Exception e) {}
             });
         }
