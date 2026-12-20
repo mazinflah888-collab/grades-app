@@ -8,44 +8,38 @@
   document.head.appendChild(style);
 
   var lastBadge = -1;
-  function getBadgeCount() {
+  function checkBadges() {
     var h = document.querySelector('header');
-    if (!h) return 0;
-    var s = h.querySelectorAll('span');
+    if (!h) return;
+    var s = h.querySelectorAll('span'), c = 0;
     for (var i = 0; i < s.length; i++) {
       var t = (s[i].textContent || '').trim();
-      if (/^[0-9]+$/.test(t) && s[i].closest('button')) return parseInt(t, 10) || 0;
+      if (/^[0-9]+$/.test(t) && s[i].closest('button')) { c = parseInt(t, 10) || 0; break; }
     }
-    return 0;
+    if (c !== lastBadge) {
+      if (c > lastBadge && window.AndroidPro && window.AndroidPro.notifyNative) {
+        window.AndroidPro.notifyNative('Grade Book · تنبيه جديد (' + c + ')', 'لديك ' + c + ' تنبيهات غير مقروءة في سجل الدرجات — اضغط للمراجعة', c);
+      } else if (c === 0 && window.AndroidPro && window.AndroidPro.notifyNative) {
+        window.AndroidPro.notifyNative('', '', 0);
+      }
+      lastBadge = c;
+    }
   }
 
   function initNotifs() {
     try {
       var N = function(title, opts) {
         var b = (opts && opts.body) ? opts.body : '';
-        if (window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative(String(title || 'Grade Book'), String(b), Math.max(1, getBadgeCount()));
+        if (window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative(String(title || 'Grade Book'), String(b), Math.max(1, lastBadge));
       };
       N.permission = 'granted';
       N.requestPermission = function(cb) { if (typeof cb === 'function') cb('granted'); return Promise.resolve('granted'); };
       window.Notification = N;
     } catch (e) {}
-
-    var h = document.querySelector('header');
-    if (h && !window._gbObs) {
-      window._gbObs = true;
-      lastBadge = getBadgeCount();
-      if (lastBadge > 0 && window.AndroidPro) window.AndroidPro.notifyNative('Grade Book', 'لديك ' + lastBadge + ' تنبيهات غير مقروءة', lastBadge);
-      new MutationObserver(function() {
-        var c = getBadgeCount();
-        if (c !== lastBadge) {
-          if (c > lastBadge && window.AndroidPro) window.AndroidPro.notifyNative('تنبيه جديد - Grade Book', 'لديك ' + c + ' تنبيهات غير مقروءة', c);
-          else if (c === 0 && window.AndroidPro) window.AndroidPro.notifyNative('', '', 0);
-          lastBadge = c;
-        }
-      }).observe(h, { childList: true, subtree: true, characterData: true });
-    }
+    checkBadges();
   }
-  setTimeout(initNotifs, 1200); setTimeout(initNotifs, 3500);
+  setTimeout(initNotifs, 2000);
+  setInterval(checkBadges, 12000);
 
   function getOrient() {
     var h = document.querySelectorAll('div, span, p, h1, h2, h3');
@@ -60,7 +54,6 @@
     for (var j = 0; j < tb.length; j++) if (tb[j].offsetWidth > 850) return 'landscape';
     return 'portrait';
   }
-
   function setPage(o) {
     var d = document.getElementById('_gb_dyn_page');
     if (!d) { d = document.createElement('style'); d.id = '_gb_dyn_page'; document.head.appendChild(d); }
@@ -112,7 +105,7 @@
       };
     }
   }
-  setTimeout(hookCap, 800); setTimeout(hookCap, 2500);
+  setTimeout(hookCap, 1000);
 
   var lock = false;
   window._doPrint = function() {
@@ -124,6 +117,7 @@
 
   document.addEventListener('click', function(e) {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') e.target.setAttribute('accept', '*/*');
+    setTimeout(checkBadges, 400);
     var b = e.target.closest('button, a, [role="button"]'); if (!b) return;
     if (window.AndroidPro) window.AndroidPro.haptic();
     var t = (b.innerText || b.title || b.getAttribute('aria-label') || '').toLowerCase();
