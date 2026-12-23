@@ -7,22 +7,28 @@
   style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
-  var lastBadge = -1;
-  function checkBadges() {
+  function getBadgeCount() {
     var h = document.querySelector('header');
-    if (!h) return;
-    var s = h.querySelectorAll('span'), c = 0;
+    if (!h) return 0;
+    var s = h.querySelectorAll('span');
     for (var i = 0; i < s.length; i++) {
       var t = (s[i].textContent || '').trim();
-      if (/^[0-9]+$/.test(t) && s[i].closest('button')) { c = parseInt(t, 10) || 0; break; }
+      if (/^[0-9]+$/.test(t) && s[i].closest('button')) return parseInt(t, 10) || 0;
     }
-    if (c !== lastBadge) {
-      if (c > lastBadge && window.AndroidPro && window.AndroidPro.notifyNative) {
-        window.AndroidPro.notifyNative('Grade Book · تنبيه جديد (' + c + ')', 'لديك ' + c + ' تنبيهات غير مقروءة في سجل الدرجات — اضغط للمراجعة', c);
-      } else if (c === 0 && window.AndroidPro && window.AndroidPro.notifyNative) {
-        window.AndroidPro.notifyNative('', '', 0);
-      }
-      lastBadge = c;
+    return 0;
+  }
+
+  function checkBadgesOnce() {
+    var c = getBadgeCount();
+    var saved = parseInt(localStorage.getItem('_gb_notified_cnt') || '0', 10);
+    if (c === 0) {
+      if (saved > 0 && window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative('', '', 0);
+      localStorage.setItem('_gb_notified_cnt', '0');
+      return;
+    }
+    if (c > saved && window.AndroidPro && window.AndroidPro.notifyNative) {
+      localStorage.setItem('_gb_notified_cnt', String(c));
+      window.AndroidPro.notifyNative('Grade Book · تنبيه جديد (' + c + ')', 'لديك ' + c + ' تنبيهات غير مقروءة في سجل الدرجات', c);
     }
   }
 
@@ -30,28 +36,33 @@
     try {
       var N = function(title, opts) {
         var b = (opts && opts.body) ? opts.body : '';
-        if (window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative(String(title || 'Grade Book'), String(b), Math.max(1, lastBadge));
+        var key = '_gb_n_' + String(title) + '_' + String(b);
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+        if (window.AndroidPro && window.AndroidPro.notifyNative) window.AndroidPro.notifyNative(String(title || 'Grade Book'), String(b), Math.max(1, getBadgeCount()));
       };
       N.permission = 'granted';
       N.requestPermission = function(cb) { if (typeof cb === 'function') cb('granted'); return Promise.resolve('granted'); };
       window.Notification = N;
     } catch (e) {}
-    checkBadges();
+    checkBadgesOnce();
   }
-  setTimeout(initNotifs, 2000);
-  setInterval(checkBadges, 12000);
+  setTimeout(initNotifs, 2500);
 
   function getOrient() {
     var h = document.querySelectorAll('div, span, p, h1, h2, h3');
     for (var i = 0; i < h.length; i++) {
       if (h[i].children.length === 0) {
         var t = h[i].textContent || '';
-        if (t.indexOf('A4 أفقي') !== -1 || t.indexOf('أفقي ·') !== -1) return 'landscape';
-        if (t.indexOf('A4 عمودي') !== -1 || t.indexOf('عمودي ·') !== -1) return 'portrait';
+        if (t.indexOf('A4 أفقي') !== -1 || t.indexOf('أفقي ·') !== -1 || t.indexOf('وضع أفقي') !== -1) return 'landscape';
+        if (t.indexOf('A4 عمودي') !== -1 || t.indexOf('عمودي ·') !== -1 || t.indexOf('وضع عمودي') !== -1) return 'portrait';
       }
     }
-    var tb = document.querySelectorAll('table');
-    for (var j = 0; j < tb.length; j++) if (tb[j].offsetWidth > 850) return 'landscape';
+    var sheets = document.querySelectorAll('[role="dialog"] div, .official-print-sheet, table');
+    for (var j = 0; j < sheets.length; j++) {
+      var w = sheets[j].offsetWidth, ht = sheets[j].offsetHeight;
+      if (w > 850 || (w > 650 && ht > 350 && w > ht * 1.15)) return 'landscape';
+    }
     return 'portrait';
   }
   function setPage(o) {
@@ -64,9 +75,9 @@
     var divs = document.querySelectorAll('div'), sheets = [];
     for (var i = 0; i < divs.length; i++) {
       var el = divs[i];
-      if (el.offsetWidth > 650 && el.offsetHeight > 450) {
+      if (el.offsetWidth > 600 && el.offsetHeight > 400) {
         var txt = el.textContent || '';
-        if ((txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1) && !sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
+        if ((txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1 || txt.indexOf('تقرير') !== -1 || txt.indexOf('تقدير') !== -1) && !sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
       }
     }
     if (sheets.length > 0) {
@@ -79,12 +90,16 @@
     if (!el || el.tagName !== 'INPUT') return;
     if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
     if (['checkbox', 'radio', 'date', 'time', 'search'].indexOf(el.type) !== -1) return;
-    var m = (el.getAttribute('inputmode') || '').toLowerCase();
-    if (m === 'decimal' || m === 'numeric' || el.type === 'number') { el.setAttribute('inputmode', 'decimal'); el.setAttribute('dir', 'ltr'); return; }
     var v = (el.value || '').trim(), p = (el.placeholder || '').trim(), c = (el.className || '');
-    if (/[a-zA-Z\u0600-\u06FF]/.test(v) || /[a-zA-Z\u0600-\u06FF]/.test(p)) { el.removeAttribute('inputmode'); return; }
-    if ((v !== '' && /^[0-9٠-٩\.]+$/.test(v)) || (p !== '' && /^[0-9٠-٩\-\.\/]+$/.test(p)) || (c.indexOf('text-center') !== -1 && (el.maxLength > 0 && el.maxLength <= 6 || c.indexOf('w-1') !== -1 || c.indexOf('w-2') !== -1))) {
-      el.setAttribute('inputmode', 'decimal'); el.setAttribute('dir', 'ltr');
+    var isText = /[a-zA-Z\u0600-\u06FF]/.test(v + p) || el.closest('[class*="schedule"], [class*="Schedule"]') !== null;
+    if (isText) { el.removeAttribute('inputmode'); return; }
+    var isNum = el.type === 'number' || el.type === 'tel' || (el.getAttribute('inputmode') || '') === 'decimal' ||
+                (v !== '' && /^[0-9٠-٩\.]+$/.test(v)) || (p !== '' && /^[0-9٠-٩\-\.\/]+$/.test(p)) ||
+                c.indexOf('text-center') !== -1 || c.indexOf('font-mono') !== -1;
+    if (isNum) {
+      el.setAttribute('type', 'tel');
+      el.setAttribute('inputmode', 'decimal');
+      el.setAttribute('dir', 'ltr');
     }
   }
   document.addEventListener('touchstart', function(e) { if (e.target && e.target.tagName === 'INPUT') fixKb(e.target); }, { capture: true, passive: true });
@@ -117,7 +132,7 @@
 
   document.addEventListener('click', function(e) {
     if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') e.target.setAttribute('accept', '*/*');
-    setTimeout(checkBadges, 400);
+    setTimeout(checkBadgesOnce, 600);
     var b = e.target.closest('button, a, [role="button"]'); if (!b) return;
     if (window.AndroidPro) window.AndroidPro.haptic();
     var t = (b.innerText || b.title || b.getAttribute('aria-label') || '').toLowerCase();
