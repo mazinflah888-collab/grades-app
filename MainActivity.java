@@ -123,7 +123,7 @@ public class MainActivity extends BridgeActivity {
                         .setSmallIcon(getApplicationInfo().icon).setLargeIcon(largeIcon).setColor(Color.parseColor("#1e293b")).setSubText("سجل الدرجات الذكي")
                         .setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title))
                         .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL)
+                        .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setOnlyAlertOnce(true)
                         .setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).addAction(0, "فتح السجل", pi).setAutoCancel(true).setContentIntent(pi);
                     nm.notify(1001, nb.build());
                 } catch (Exception e) {}
