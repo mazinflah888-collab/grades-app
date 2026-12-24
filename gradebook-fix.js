@@ -49,6 +49,48 @@
   }
   setTimeout(initNotifs, 2500);
 
+  function isTextField(el) {
+    if (!el || el.tagName !== 'INPUT') return true;
+    if (['file', 'checkbox', 'radio', 'date', 'time', 'search', 'password', 'email', 'url'].indexOf(el.type) !== -1) return true;
+    var v = (el.value || '').trim();
+    var ph = (el.placeholder || '').trim();
+    var meta = (ph + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '')).toLowerCase();
+    if (/[a-zA-Z\u0600-\u06FF]/.test(v)) return true;
+    var textWords = ['بحث', 'search', 'اسم', 'name', 'طالب', 'student', 'شعبة', 'section', 'مادة', 'subject', 'درس', 'حصة', 'ملاحظ', 'note', 'عنوان', 'title', 'مدرسة', 'school', 'معلم', 'teacher', 'عام', 'year'];
+    for (var i = 0; i < textWords.length; i++) {
+      if (meta.indexOf(textWords[i]) !== -1) return true;
+    }
+    var box = el.closest('[class*="schedule"], [class*="Schedule"], [class*="timetable"], [class*="Timetable"]');
+    if (box) return true;
+    return false;
+  }
+
+  function forceGradeNumpad(el) {
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
+    if (isTextField(el)) return;
+    if (el.type !== 'tel') el.setAttribute('type', 'tel');
+    el.setAttribute('inputmode', 'decimal');
+    el.setAttribute('pattern', '[0-9]*');
+    el.setAttribute('dir', 'ltr');
+  }
+
+  setInterval(function() {
+    var inputs = document.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i++) {
+      forceGradeNumpad(inputs[i]);
+    }
+  }, 400);
+
+  document.addEventListener('touchstart', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') forceGradeNumpad(inp);
+  }, { capture: true, passive: true });
+
+  document.addEventListener('focusin', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') forceGradeNumpad(inp);
+  }, true);
   function getOrient() {
     var h = document.querySelectorAll('div, span, p, h1, h2, h3');
     for (var i = 0; i < h.length; i++) {
@@ -65,6 +107,7 @@
     }
     return 'portrait';
   }
+
   function setPage(o) {
     var d = document.getElementById('_gb_dyn_page');
     if (!d) { d = document.createElement('style'); d.id = '_gb_dyn_page'; document.head.appendChild(d); }
@@ -85,25 +128,6 @@
       sheets[sheets.length - 1].classList.add('_gb_last_sheet');
     }
   }
-
-  function fixKb(el) {
-    if (!el || el.tagName !== 'INPUT') return;
-    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
-    if (['checkbox', 'radio', 'date', 'time', 'search'].indexOf(el.type) !== -1) return;
-    var v = (el.value || '').trim(), p = (el.placeholder || '').trim(), c = (el.className || '');
-    var isText = /[a-zA-Z\u0600-\u06FF]/.test(v + p) || el.closest('[class*="schedule"], [class*="Schedule"]') !== null;
-    if (isText) { el.removeAttribute('inputmode'); return; }
-    var isNum = el.type === 'number' || el.type === 'tel' || (el.getAttribute('inputmode') || '') === 'decimal' ||
-                (v !== '' && /^[0-9٠-٩\.]+$/.test(v)) || (p !== '' && /^[0-9٠-٩\-\.\/]+$/.test(p)) ||
-                c.indexOf('text-center') !== -1 || c.indexOf('font-mono') !== -1;
-    if (isNum) {
-      el.setAttribute('type', 'tel');
-      el.setAttribute('inputmode', 'decimal');
-      el.setAttribute('dir', 'ltr');
-    }
-  }
-  document.addEventListener('touchstart', function(e) { if (e.target && e.target.tagName === 'INPUT') fixKb(e.target); }, { capture: true, passive: true });
-  document.addEventListener('focusin', function(e) { if (e.target && e.target.tagName === 'INPUT') fixKb(e.target); }, true);
 
   function hookCap() {
     if (!window.Capacitor) return;
