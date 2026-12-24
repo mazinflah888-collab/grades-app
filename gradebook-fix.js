@@ -7,6 +7,23 @@
   style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
+  window._onNativeFileSaved = function() {
+    setTimeout(function() {
+      var dlg = document.querySelector('[role="dialog"]');
+      if (dlg) {
+        var btns = dlg.querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++) {
+          var t = (btns[i].textContent || '').trim();
+          if (t === 'إغلاق' || t === 'إلغاء' || t === 'رجوع' || t === '✕' || t === '×' || btns[i].querySelector('svg.lucide-x')) {
+            btns[i].click();
+            return;
+          }
+        }
+        window.history.back();
+      }
+    }, 250);
+  };
+
   function isTextField(el) {
     if (!el || el.tagName !== 'INPUT') return true;
     if (['file', 'checkbox', 'radio', 'date', 'time', 'search', 'password', 'email', 'url'].indexOf(el.type) !== -1) return true;
@@ -26,11 +43,7 @@
     if (!el || el.tagName !== 'INPUT') return;
     if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
     if (isTextField(el)) return;
-    try {
-      if (el.type !== 'number') el.type = 'number';
-    } catch (e) {
-      el.setAttribute('type', 'number');
-    }
+    try { if (el.type !== 'number') el.type = 'number'; } catch (e) { el.setAttribute('type', 'number'); }
     el.setAttribute('step', 'any');
     el.setAttribute('inputmode', 'decimal');
     el.setAttribute('dir', 'ltr');
@@ -39,9 +52,7 @@
   var origCreate = document.createElement;
   document.createElement = function(tag) {
     var el = origCreate.apply(this, arguments);
-    if (tag && String(tag).toLowerCase() === 'input') {
-      setTimeout(function() { applyNumPad(el); }, 0);
-    }
+    if (tag && String(tag).toLowerCase() === 'input') setTimeout(function() { applyNumPad(el); }, 0);
     return el;
   };
 
