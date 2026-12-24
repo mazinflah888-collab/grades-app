@@ -46,7 +46,13 @@ public class MainActivity extends BridgeActivity {
         }
         saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
             if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
-                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) { if (os != null) os.write(pendingBytes); Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show(); } catch (Exception e) {}
+                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
+                    if (os != null) os.write(pendingBytes);
+                    Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show();
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().evaluateJavascript("if(window._onNativeFileSaved) window._onNativeFileSaved();", null);
+                    }
+                } catch (Exception e) {}
             }
             pendingBytes = null;
         });
@@ -67,6 +73,7 @@ public class MainActivity extends BridgeActivity {
             @Override public void handleOnBackPressed() { if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack(); else moveTaskToBack(true); }
         });
     }
+
     @Override
     public void onStart() {
         super.onStart();
@@ -116,15 +123,10 @@ public class MainActivity extends BridgeActivity {
                     if (nm == null) return;
                     if (c <= 0 && (t == null || t.isEmpty())) { nm.cancelAll(); return; }
                     String title = (t != null && !t.isEmpty()) ? t : "Grade Book";
-                    String body = (b != null && !b.isEmpty()) ? b : "لديك تنبيهات أكاديمية جديدة في سجل الدرجات";
+                    String body = (b != null && !b.isEmpty()) ? b : "لديك تنبيهات جديدة";
                     PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                     Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), getApplicationInfo().icon);
-                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID)
-                        .setSmallIcon(getApplicationInfo().icon).setLargeIcon(largeIcon).setColor(Color.parseColor("#1e293b")).setSubText("سجل الدرجات الذكي")
-                        .setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title))
-                        .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setOnlyAlertOnce(true)
-                        .setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).addAction(0, "فتح السجل", pi).setAutoCancel(true).setContentIntent(pi);
+                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID).setSmallIcon(getApplicationInfo().icon).setLargeIcon(largeIcon).setColor(Color.parseColor("#1e293b")).setSubText("سجل الدرجات الذكي").setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title)).setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setOnlyAlertOnce(true).setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).addAction(0, "فتح السجل", pi).setAutoCancel(true).setContentIntent(pi);
                     nm.notify(1001, nb.build());
                 } catch (Exception e) {}
             });
