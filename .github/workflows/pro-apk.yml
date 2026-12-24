@@ -17,16 +17,16 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: release.keystore
-          key: permanent-gradepro-release-key-v1
+          path: gradebook.keystore
+          key: permanent-gradebook-release-key-v2
 
-      - name: Clean, Extract & Optimize ZIP
+      - name: Clean & Extract ZIP
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'file_paths.xml' ! -name 'release.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
-          rm -rf tmp_dir .aistudio public/assets/aistudio electron electron-builder.json .github/workflows/build-android-apk.yml
+          rm -rf tmp_dir .aistudio .data public/assets/aistudio
           python3 -c '
           import glob
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Inject Fix
+      - name: Build Web & Inject Fresh Fix
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
@@ -49,15 +49,14 @@ jobs:
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
+          import os
           h = open("index.html", encoding="utf-8").read()
-          instant_ui = """<div id="root"><div style="background:#f8fafc;min-height:100vh;font-family:sans-serif;direction:rtl"><div style="background:#1e293b;height:56px;display:flex;align-items:center;padding:0 16px;color:#fff;font-weight:bold;font-size:18px">Grade Book</div><div style="padding:16px"><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px;margin-bottom:12px"></div><div style="background:#e2e8f0;height:68px;border-radius:12px"></div></div></div></div>"""
-          h = h.replace("<div id=\"root\"></div>", instant_ui)
-          h = h.replace("</body>", "<script src=\"/gradebook-fix.js\"></script></body>")
+          v = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
-
-      - name: Build & Officially Sign APK
+      - name: Build & Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
@@ -70,8 +69,6 @@ jobs:
             npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
           fi
           npx cap sync android
-          mkdir -p android/app/src/main/res/xml
-          printf "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<paths>\n    <cache-path name=\"shared\" path=\".\" />\n    <files-path name=\"files\" path=\".\" />\n    <external-path name=\"ext\" path=\".\" />\n</paths>\n" > android/app/src/main/res/xml/file_paths.xml
           python3 -c '
           import glob, re
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
@@ -87,13 +84,10 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
-          t = t.replace("<application", perms, 1)
-          if "fileprovider" not in t:
-              prov = "<provider android:name=\"androidx.core.content.FileProvider\" android:authorities=\"${applicationId}.fileprovider\" android:exported=\"false\" android:grantUriPermissions=\"true\"><meta-data android:name=\"android.support.FILE_PROVIDER_PATHS\" android:resource=\"@xml/file_paths\" /></provider>\n    </application>"
-              t = t.replace("</application>", prov)
-          open(p, "w").write(t)
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <application android:hardwareAccelerated=\"true\""
+          open(p, "w").write(t.replace("<application", perms, 1))
           '
+          sed -i 's/LOAD_CACHE_ELSE_NETWORK/LOAD_DEFAULT/g' MainActivity.java
           TARGET_JAVA=$(find android/app/src/main/java -name "MainActivity.java")
           PKG=$(head -n 1 "$TARGET_JAVA")
           sed -i "1s|.*|$PKG|" MainActivity.java
@@ -101,14 +95,14 @@ jobs:
           chmod +x android/gradlew
           cd android && ./gradlew assembleRelease
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          if [ ! -f ../release.keystore ]; then
-            keytool -genkeypair -v -keystore ../release.keystore -alias gradepro -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradePro, O=Education, C=IQ"
+          if [ ! -f ../gradebook.keystore ]; then
+            keytool -genkeypair -v -keystore ../gradebook.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
           fi
           $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks ../release.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Grade-Book-v${{ github.run_number }}.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --out GradeBook-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0.${{ github.run_number }}
-          name: Grade Book Release v5.0.${{ github.run_number }}
-          files: android/Grade-Book-v${{ github.run_number }}.apk
+          tag_name: v2.0.${{ github.run_number }}
+          name: Grade Book Release v2.0.${{ github.run_number }}
+          files: android/GradeBook-v${{ github.run_number }}.apk
