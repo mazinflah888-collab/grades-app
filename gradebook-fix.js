@@ -7,6 +7,69 @@
   style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
+  function isTextField(el) {
+    if (!el || el.tagName !== 'INPUT') return true;
+    if (['file', 'checkbox', 'radio', 'date', 'time', 'search', 'password', 'email', 'url'].indexOf(el.type) !== -1) return true;
+    var v = (el.value || '').trim();
+    var ph = (el.placeholder || '').trim();
+    var meta = (ph + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '')).toLowerCase();
+    if (/[a-zA-Z\u0600-\u06FF]/.test(v)) return true;
+    var textWords = ['بحث', 'search', 'اسم', 'name', 'طالب', 'student', 'شعبة', 'section', 'مادة', 'subject', 'درس', 'حصة', 'ملاحظ', 'note', 'عنوان', 'title', 'مدرسة', 'school', 'معلم', 'teacher', 'عام', 'year'];
+    for (var i = 0; i < textWords.length; i++) {
+      if (meta.indexOf(textWords[i]) !== -1) return true;
+    }
+    if (el.closest && el.closest('[class*="schedule"], [class*="Schedule"], [class*="timetable"], [class*="Timetable"]')) return true;
+    return false;
+  }
+
+  function applyNumPad(el) {
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
+    if (isTextField(el)) return;
+    try {
+      if (el.type !== 'number') el.type = 'number';
+    } catch (e) {
+      el.setAttribute('type', 'number');
+    }
+    el.setAttribute('step', 'any');
+    el.setAttribute('inputmode', 'decimal');
+    el.setAttribute('dir', 'ltr');
+  }
+
+  var origCreate = document.createElement;
+  document.createElement = function(tag) {
+    var el = origCreate.apply(this, arguments);
+    if (tag && String(tag).toLowerCase() === 'input') {
+      setTimeout(function() { applyNumPad(el); }, 0);
+    }
+    return el;
+  };
+
+  var obs = new MutationObserver(function(muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var nodes = muts[i].addedNodes;
+      for (var j = 0; j < nodes.length; j++) {
+        var n = nodes[j];
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === 'INPUT') applyNumPad(n);
+        else if (n.querySelectorAll) {
+          var inps = n.querySelectorAll('input');
+          for (var k = 0; k < inps.length; k++) applyNumPad(inps[k]);
+        }
+      }
+    }
+  });
+  if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true });
+
+  document.addEventListener('pointerdown', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
+  }, true);
+
+  document.addEventListener('focusin', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
+  }, true);
   function getBadgeCount() {
     var h = document.querySelector('header');
     if (!h) return 0;
@@ -49,48 +112,6 @@
   }
   setTimeout(initNotifs, 2500);
 
-  function isTextField(el) {
-    if (!el || el.tagName !== 'INPUT') return true;
-    if (['file', 'checkbox', 'radio', 'date', 'time', 'search', 'password', 'email', 'url'].indexOf(el.type) !== -1) return true;
-    var v = (el.value || '').trim();
-    var ph = (el.placeholder || '').trim();
-    var meta = (ph + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '')).toLowerCase();
-    if (/[a-zA-Z\u0600-\u06FF]/.test(v)) return true;
-    var textWords = ['بحث', 'search', 'اسم', 'name', 'طالب', 'student', 'شعبة', 'section', 'مادة', 'subject', 'درس', 'حصة', 'ملاحظ', 'note', 'عنوان', 'title', 'مدرسة', 'school', 'معلم', 'teacher', 'عام', 'year'];
-    for (var i = 0; i < textWords.length; i++) {
-      if (meta.indexOf(textWords[i]) !== -1) return true;
-    }
-    var box = el.closest('[class*="schedule"], [class*="Schedule"], [class*="timetable"], [class*="Timetable"]');
-    if (box) return true;
-    return false;
-  }
-
-  function forceGradeNumpad(el) {
-    if (!el || el.tagName !== 'INPUT') return;
-    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
-    if (isTextField(el)) return;
-    if (el.type !== 'tel') el.setAttribute('type', 'tel');
-    el.setAttribute('inputmode', 'decimal');
-    el.setAttribute('pattern', '[0-9]*');
-    el.setAttribute('dir', 'ltr');
-  }
-
-  setInterval(function() {
-    var inputs = document.querySelectorAll('input');
-    for (var i = 0; i < inputs.length; i++) {
-      forceGradeNumpad(inputs[i]);
-    }
-  }, 400);
-
-  document.addEventListener('touchstart', function(e) {
-    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
-    if (inp && inp.tagName === 'INPUT') forceGradeNumpad(inp);
-  }, { capture: true, passive: true });
-
-  document.addEventListener('focusin', function(e) {
-    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
-    if (inp && inp.tagName === 'INPUT') forceGradeNumpad(inp);
-  }, true);
   function getOrient() {
     var h = document.querySelectorAll('div, span, p, h1, h2, h3');
     for (var i = 0; i < h.length; i++) {
@@ -111,20 +132,33 @@
   function setPage(o) {
     var d = document.getElementById('_gb_dyn_page');
     if (!d) { d = document.createElement('style'); d.id = '_gb_dyn_page'; document.head.appendChild(d); }
-    var w = o === 'landscape' ? '297mm' : '210mm', h = o === 'landscape' ? '210mm' : '297mm', mh = o === 'landscape' ? '208mm' : '295mm';
-    d.innerHTML = '@media print{@page{size:' + w + ' ' + h + ';margin:0mm!important}html,body{width:' + w + '!important;min-width:' + w + '!important;height:auto!important}._gb_sheet_box{height:' + mh + '!important;max-height:' + mh + '!important;overflow:hidden!important}}';
-    document.querySelectorAll('._gb_last_sheet').forEach(function(e) { e.classList.remove('_gb_last_sheet'); });
-    document.querySelectorAll('._gb_sheet_box').forEach(function(e) { e.classList.remove('_gb_sheet_box'); });
+    var h = o === 'landscape' ? '207mm' : '294mm';
+    d.innerHTML = '@media print{@page{size:A4 ' + o + ';margin:0mm!important}._gb_sheet_box{height:' + h + '!important;max-height:' + h + '!important;overflow:hidden!important}}';
+    document.querySelectorAll('._gb_last_sheet,._gb_sheet_box,._gb_reset,._gb_hide').forEach(function(e) {
+      e.classList.remove('_gb_last_sheet', '_gb_sheet_box', '_gb_reset', '_gb_hide');
+    });
     var divs = document.querySelectorAll('div'), sheets = [];
     for (var i = 0; i < divs.length; i++) {
       var el = divs[i];
-      if (el.offsetWidth > 600 && el.offsetHeight > 400) {
+      if (el.offsetWidth > 450 && el.offsetHeight > 450) {
         var txt = el.textContent || '';
-        if ((txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1 || txt.indexOf('تقرير') !== -1 || txt.indexOf('تقدير') !== -1) && !sheets.some(function(s) { return s.contains(el); })) sheets.push(el);
+        if ((txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1 || txt.indexOf('تقرير') !== -1 || txt.indexOf('تقدير') !== -1 || txt.indexOf('درجات:') !== -1) && !sheets.some(function(s) { return s.contains(el); })) {
+          sheets.push(el);
+        }
       }
     }
     if (sheets.length > 0) {
-      sheets.forEach(function(s) { s.classList.add('_gb_sheet_box'); });
+      sheets.forEach(function(s) {
+        s.classList.add('_gb_sheet_box');
+        var p = s.parentElement;
+        while (p && p !== document.body) {
+          p.classList.add('_gb_reset');
+          Array.from(p.children).forEach(function(sib) {
+            if (!sheets.some(function(x) { return sib === x || sib.contains(x); })) sib.classList.add('_gb_hide');
+          });
+          p = p.parentElement;
+        }
+      });
       sheets[sheets.length - 1].classList.add('_gb_last_sheet');
     }
   }
