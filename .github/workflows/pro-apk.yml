@@ -44,13 +44,13 @@ jobs:
       - name: Build Web & Inject IBM Plex Font + Fix
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public/fonts
-          curl -fL "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Regular.ttf
-          curl -fL "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Medium.ttf
-          curl -fL "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-SemiBold.ttf
-          curl -fL "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Bold.ttf
+          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2 public/fonts/regular.woff2
+          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2 public/fonts/medium.woff2
+          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2 public/fonts/semibold.woff2
+          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2 public/fonts/bold.woff2
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
           import os
