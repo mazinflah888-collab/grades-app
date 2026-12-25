@@ -2,6 +2,24 @@
   if (window._gbCleanBridge) return;
   window._gbCleanBridge = true;
 
+  var pStyle = document.createElement('style');
+  pStyle.innerHTML = '._gb_ibm_sheet,._gb_ibm_sheet *{font-family:"IBM Plex Sans Arabic"!important}@media print{@page{margin:0mm!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body,*{font-family:"IBM Plex Sans Arabic"!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}.official-print-sheet,[class*="print-sheet"],._gb_ibm_sheet{width:100%!important;max-width:100%!important;margin:0!important;box-shadow:none!important;page-break-after:always!important;break-after:page!important}.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type,._gb_ibm_sheet:last-of-type{page-break-after:auto!important;break-after:auto!important}}';
+  document.head.appendChild(pStyle);
+
+  function markPreviewSheets() {
+    var divs = document.querySelectorAll('div');
+    for (var i = 0; i < divs.length; i++) {
+      var el = divs[i];
+      if (!el.classList.contains('_gb_ibm_sheet') && el.offsetWidth > 450 && el.offsetHeight > 450) {
+        var t = el.textContent || '';
+        if (/صفحة\s*[0-9]+\s*من\s*[0-9]+/.test(t) && (t.indexOf('سجل الدرجات') !== -1 || t.indexOf('كشف') !== -1 || t.indexOf('تقرير') !== -1 || t.indexOf('تقدير') !== -1)) {
+          if (!el.querySelector('._gb_ibm_sheet')) el.classList.add('_gb_ibm_sheet');
+        }
+      }
+    }
+  }
+  setInterval(markPreviewSheets, 800);
+
   var _saveLock = false;
   function singleSave(dataUrl, fileName) {
     if (_saveLock || !window.AndroidPro || !window.AndroidPro.saveFile) return;
@@ -17,8 +35,15 @@
   }
 
   window.print = function() {
+    markPreviewSheets();
+    var o = getOrient();
+    var dyn = document.getElementById('_gb_page_orient');
+    if (!dyn) { dyn = document.createElement('style'); dyn.id = '_gb_page_orient'; document.head.appendChild(dyn); }
+    dyn.innerHTML = o === 'landscape'
+      ? '@media print{@page{size:297mm 210mm;margin:0!important}body{zoom:0.96!important}}'
+      : '@media print{@page{size:210mm 297mm;margin:0!important}body{zoom:0.94!important}}';
     if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
-      window.AndroidPro.printWithOrientation(getOrient());
+      window.AndroidPro.printWithOrientation(o);
     }
   };
 
