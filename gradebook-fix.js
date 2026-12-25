@@ -2,6 +2,11 @@
   if (window._gbFix) return;
   window._gbFix = true;
 
+  var ibmFontStyle = document.createElement('style');
+  ibmFontStyle.id = '_gb_ibm_font';
+  ibmFontStyle.innerHTML = "@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/IBMPlexSansArabic-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/IBMPlexSansArabic-Medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/IBMPlexSansArabic-SemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/IBMPlexSansArabic-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}html,body,div,span,p,table,th,td,input,button,select,textarea,h1,h2,h3,h4,h5,h6{font-family:'IBM Plex Sans Arabic',sans-serif!important}@media print{*{font-family:'IBM Plex Sans Arabic',sans-serif!important}}";
+  document.head.appendChild(ibmFontStyle);
+
   var style = document.createElement('style');
   style.id = '_gb_print_style';
   style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important;zoom:1!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important}._gb_sheet_box{width:100%!important;max-width:100%!important;min-width:100%!important;margin:0!important;transform:none!important;zoom:1!important;box-shadow:none!important;border-radius:0!important;page-break-after:always!important;break-after:page!important;box-sizing:border-box!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
