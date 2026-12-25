@@ -3,23 +3,57 @@
   window._gbCleanBridge = true;
 
   var pStyle = document.createElement('style');
-  pStyle.innerHTML = '._gb_ibm_sheet,._gb_ibm_sheet *{font-family:"IBM Plex Sans Arabic"!important}@media print{@page{margin:0mm!important}html,body{margin:0!important;padding:0!important;width:100%!important;height:auto!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body,*{font-family:"IBM Plex Sans Arabic"!important}header,nav,aside,button,.no-print,[role="tablist"]{display:none!important}.official-print-sheet,[class*="print-sheet"],._gb_ibm_sheet{width:100%!important;max-width:100%!important;margin:0 auto!important;padding:6mm 8mm!important;box-sizing:border-box!important;box-shadow:none!important;border:none!important;overflow:hidden!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important}.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type,._gb_ibm_sheet:last-of-type{page-break-after:auto!important;break-after:auto!important}}';
+  pStyle.innerHTML = '@media print{@page{margin:0mm!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet{margin:0 auto!important;transform:none!important;box-shadow:none!important;border-radius:0!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(pStyle);
 
-  function markPreviewSheets() {
+  function isTextField(el) {
+    if (!el || el.tagName !== 'INPUT') return true;
+    if (['file', 'checkbox', 'radio', 'date', 'time', 'search', 'password', 'email', 'url'].indexOf(el.type) !== -1) return true;
+    var v = (el.value || '').trim();
+    var ph = (el.placeholder || '').trim();
+    var meta = (ph + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.name || '') + ' ' + (el.id || '')).toLowerCase();
+    if (/[a-zA-Z\u0600-\u06FF]/.test(v)) return true;
+    var textWords = ['بحث', 'search', 'اسم', 'name', 'طالب', 'student', 'شعبة', 'section', 'مادة', 'subject', 'درس', 'حصة', 'ملاحظ', 'note', 'عنوان', 'title', 'مدرسة', 'school', 'معلم', 'teacher', 'عام', 'year'];
+    for (var i = 0; i < textWords.length; i++) {
+      if (meta.indexOf(textWords[i]) !== -1) return true;
+    }
+    if (el.closest && el.closest('[class*="schedule"], [class*="Schedule"], [class*="timetable"], [class*="Timetable"]')) return true;
+    return false;
+  }
+
+  function applyNumPad(el) {
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type === 'file') { el.setAttribute('accept', '*/*'); return; }
+    if (isTextField(el)) return;
+    try { if (el.type !== 'number') el.type = 'number'; } catch (e) { el.setAttribute('type', 'number'); }
+    el.setAttribute('step', 'any');
+    el.setAttribute('inputmode', 'decimal');
+    el.setAttribute('dir', 'ltr');
+  }
+
+  function scanAll() {
+    var inps = document.querySelectorAll('input');
+    for (var i = 0; i < inps.length; i++) applyNumPad(inps[i]);
     var divs = document.querySelectorAll('div');
-    for (var i = 0; i < divs.length; i++) {
-      var el = divs[i];
+    for (var j = 0; j < divs.length; j++) {
+      var el = divs[j];
       if (!el.classList.contains('_gb_ibm_sheet') && el.offsetWidth > 450 && el.offsetHeight > 450) {
         var t = el.textContent || '';
-        if (/صفحة\s*[0-9]+\s*من\s*[0-9]+/.test(t) && (t.indexOf('سجل الدرجات') !== -1 || t.indexOf('كشف') !== -1 || t.indexOf('تقرير') !== -1 || t.indexOf('تقدير') !== -1 || t.indexOf('درجات:') !== -1)) {
+        if (/صفحة\s*[0-9]+\s*من\s*[0-9]+/.test(t) && (t.indexOf('سجل الدرجات') !== -1 || t.indexOf('كشف') !== -1 || t.indexOf('تقرير') !== -1 || t.indexOf('تقدير') !== -1 || t.indexOf('درجات') !== -1)) {
           if (!el.querySelector('._gb_ibm_sheet')) el.classList.add('_gb_ibm_sheet');
         }
       }
     }
   }
-  setInterval(markPreviewSheets, 800);
-
+  setInterval(scanAll, 500);
+  document.addEventListener('pointerdown', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
+  }, true);
+  document.addEventListener('focusin', function(e) {
+    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
+    if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
+  }, true);
   var _saveLock = false;
   function singleSave(dataUrl, fileName) {
     if (_saveLock || !window.AndroidPro || !window.AndroidPro.saveFile) return;
@@ -35,13 +69,31 @@
   }
 
   window.print = function() {
-    markPreviewSheets();
+    scanAll();
+    document.querySelectorAll('._gb_last_sheet,._gb_reset,._gb_hide').forEach(function(e) {
+      e.classList.remove('_gb_last_sheet', '_gb_reset', '_gb_hide');
+    });
+    var sheets = Array.from(document.querySelectorAll('._gb_ibm_sheet'));
+    if (sheets.length > 0) {
+      sheets.forEach(function(s) {
+        var p = s.parentElement;
+        while (p && p !== document.body) {
+          p.classList.add('_gb_reset');
+          Array.from(p.children).forEach(function(sib) {
+            if (!sheets.some(function(x) { return sib === x || sib.contains(x); })) sib.classList.add('_gb_hide');
+          });
+          p = p.parentElement;
+        }
+      });
+      sheets[sheets.length - 1].classList.add('_gb_last_sheet');
+    }
+
     var o = getOrient();
     var dyn = document.getElementById('_gb_page_orient');
     if (!dyn) { dyn = document.createElement('style'); dyn.id = '_gb_page_orient'; document.head.appendChild(dyn); }
     dyn.innerHTML = o === 'landscape'
-      ? '@media print{@page{size:297mm 210mm;margin:0!important}._gb_ibm_sheet{height:209mm!important;max-height:209mm!important}body{zoom:0.92!important}}'
-      : '@media print{@page{size:210mm 297mm;margin:0!important}._gb_ibm_sheet{height:296mm!important;max-height:296mm!important}body{zoom:0.90!important}}';
+      ? '@media print{@page{size:297mm 210mm;margin:0!important}._gb_ibm_sheet{width:297mm!important;height:209.5mm!important;max-height:209.5mm!important;zoom:0.99!important;overflow:hidden!important}}'
+      : '@media print{@page{size:210mm 297mm;margin:0!important}._gb_ibm_sheet{width:210mm!important;height:296.5mm!important;max-height:296.5mm!important;zoom:0.99!important;overflow:hidden!important}}';
     if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
       window.AndroidPro.printWithOrientation(o);
     }
