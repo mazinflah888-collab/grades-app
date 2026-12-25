@@ -41,21 +41,26 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Inject IBM Plex Font + Fix
+      - name: Build Web & Embed Base64 IBM Plex Font
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
           npm install -D --legacy-peer-deps @capacitor/assets
-          mkdir -p public/fonts
-          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2 public/fonts/regular.woff2
-          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2 public/fonts/medium.woff2
-          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2 public/fonts/semibold.woff2
-          cp -f node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2 public/fonts/bold.woff2
+          mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
-          import os
+          import os, base64
+          base = "node_modules/@fontsource/ibm-plex-sans-arabic/files"
+          weights = [("400", "400"), ("500", "500"), ("600", "600"), ("700", "700")]
+          css = ""
+          for w, f in weights:
+              b64 = base64.b64encode(open(f"{base}/ibm-plex-sans-arabic-arabic-{f}-normal.woff2", "rb").read()).decode()
+              css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
+          css += "html,body,div,span,p,table,th,td,input,button,select,textarea,h1,h2,h3,h4,h5,h6,.font-cairo,.font-tajawal,[class*=\"font-\"]{font-family:\"IBM Plex Sans Arabic\",sans-serif!important}@media print{*{font-family:\"IBM Plex Sans Arabic\",sans-serif!important}}"
+          open("public/ibm-font.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/ibm-font.css?v={v}\"></head>")
           h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
