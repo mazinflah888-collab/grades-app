@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Embed Exact Dual Fonts
+      - name: Build Web & Embed Complete Dual Fonts
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/cairo @fontsource/ibm-plex-sans-arabic
@@ -52,17 +52,18 @@ jobs:
           import os, base64
           css = ""
           for w in ["400", "500", "600", "700"]:
-              p_c = f"node_modules/@fontsource/cairo/files/cairo-arabic-{w}-normal.woff2"
-              if os.path.exists(p_c):
-                  b64_c = base64.b64encode(open(p_c, "rb").read()).decode()
-                  css += f"@font-face{{font-family:\"Cairo\";src:url(data:font/woff2;base64,{b64_c}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
-              p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-{w}-normal.woff2"
-              if os.path.exists(p_i):
-                  b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
-                  css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
-          css += "html,body,div,span,p,table,th,td,input,button,select,textarea,h1,h2,h3,h4,h5,h6{font-family:\"Cairo\"!important}"
-          css += ".official-print-sheet,.official-print-sheet *,[class*=\"print-sheet\"],[class*=\"print-sheet\"] *,[data-print-area],[data-print-area] *{font-family:\"IBM Plex Sans Arabic\"!important}"
-          css += "@media print{html,body,*{font-family:\"IBM Plex Sans Arabic\"!important}}"
+              for sub in ["arabic", "latin"]:
+                  p_c = f"node_modules/@fontsource/cairo/files/cairo-{sub}-{w}-normal.woff2"
+                  if os.path.exists(p_c):
+                      b64_c = base64.b64encode(open(p_c, "rb").read()).decode()
+                      css += f"@font-face{{font-family:\"Cairo\";src:url(data:font/woff2;base64,{b64_c}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
+                  p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-{sub}-{w}-normal.woff2"
+                  if os.path.exists(p_i):
+                      b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
+                      css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
+          css += "html,body,*,*::before,*::after{font-family:\"Cairo\"!important}"
+          css += "._gb_ibm_sheet,._gb_ibm_sheet *,.official-print-sheet,.official-print-sheet *,[class*=\"print-sheet\"],[class*=\"print-sheet\"] *{font-family:\"IBM Plex Sans Arabic\"!important}"
+          css += "@media print{html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important}}"
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
