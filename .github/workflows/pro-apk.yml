@@ -41,12 +41,16 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Inject Fresh Fix
+      - name: Build Web & Inject IBM Plex Font + Fix
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
-          mkdir -p public
+          mkdir -p public/fonts
+          curl -L -s "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Regular.woff2
+          curl -L -s "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Medium.woff2
+          curl -L -s "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-SemiBold.woff2
+          curl -L -s "https://githubusercontent.com" -o public/fonts/IBMPlexSansArabic-Bold.woff2
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
           import os
