@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Embed Complete Dual Fonts
+      - name: Build Web & Embed Dual Fonts
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/cairo @fontsource/ibm-plex-sans-arabic
