@@ -2,14 +2,9 @@
   if (window._gbFix) return;
   window._gbFix = true;
 
-  var ibmFontStyle = document.createElement('style');
-  ibmFontStyle.id = '_gb_ibm_font';
-  ibmFontStyle.innerHTML = "@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/semibold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}@font-face{font-family:'IBM Plex Sans Arabic';src:url('/fonts/bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}html,body,div,span,p,table,th,td,input,button,select,textarea,h1,h2,h3,h4,h5,h6{font-family:'IBM Plex Sans Arabic',sans-serif!important}@media print{*{font-family:'IBM Plex Sans Arabic',sans-serif!important}}";
-  document.head.appendChild(ibmFontStyle);
-
   var style = document.createElement('style');
   style.id = '_gb_print_style';
-  style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important;zoom:1!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important}._gb_sheet_box{width:100%!important;max-width:100%!important;min-width:100%!important;margin:0!important;transform:none!important;zoom:1!important;box-shadow:none!important;border-radius:0!important;page-break-after:always!important;break-after:page!important;box-sizing:border-box!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
+  style.innerHTML = '@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}html,body{margin:0!important;padding:0!important;background:#fff!important;zoom:1!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_sheet_box{width:100%!important;max-width:100%!important;min-width:100%!important;margin:0!important;transform:none!important;zoom:1!important;box-shadow:none!important;border-radius:0!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(style);
 
   var _saveLock = false;
@@ -61,6 +56,13 @@
     el.setAttribute('dir', 'ltr');
   }
 
+  function scanAllInputs() {
+    var inps = document.querySelectorAll('input');
+    for (var i = 0; i < inps.length; i++) applyNumPad(inps[i]);
+  }
+  setInterval(scanAllInputs, 500);
+  document.addEventListener('DOMContentLoaded', scanAllInputs);
+
   document.addEventListener('pointerdown', function(e) {
     var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
     if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
@@ -79,29 +81,34 @@
         if (t.indexOf('A4 عمودي') !== -1 || t.indexOf('عمودي ·') !== -1 || t.indexOf('وضع عمودي') !== -1) return 'portrait';
       }
     }
+    var tbl = document.querySelector('table');
+    if (tbl && tbl.offsetWidth > 850) return 'landscape';
     return 'portrait';
   }
 
   function setPage(o) {
     var d = document.getElementById('_gb_dyn_page');
     if (!d) { d = document.createElement('style'); d.id = '_gb_dyn_page'; document.head.appendChild(d); }
-    var h = o === 'landscape' ? '209mm' : '296mm';
+    var h = o === 'landscape' ? '208mm' : '295mm';
     d.innerHTML = '@media print{@page{size:A4 ' + o + ';margin:0mm!important}._gb_sheet_box{height:' + h + '!important;min-height:' + h + '!important;max-height:' + h + '!important;overflow:hidden!important}}';
 
     document.querySelectorAll('._gb_last_sheet,._gb_sheet_box,._gb_reset,._gb_hide').forEach(function(e) {
       e.classList.remove('_gb_last_sheet', '_gb_sheet_box', '_gb_reset', '_gb_hide');
     });
 
-    var divs = document.querySelectorAll('div'), sheets = [];
-    for (var i = 0; i < divs.length; i++) {
-      var el = divs[i];
-      if (el.offsetWidth > 400 && el.offsetHeight > 300) {
-        var txt = el.textContent || '';
-        if ((txt.indexOf('سجل الدرجات') !== -1 || txt.indexOf('كشف') !== -1 || txt.indexOf('جمهورية العراق') !== -1 || txt.indexOf('تقرير') !== -1 || txt.indexOf('تقدير') !== -1) && !sheets.some(function(s) { return s.contains(el); })) {
-          sheets.push(el);
-        }
+    var allDivs = document.querySelectorAll('div');
+    var leafSheets = [];
+    for (var i = 0; i < allDivs.length; i++) {
+      var el = allDivs[i];
+      var txt = el.textContent || '';
+      var hasFooter = /صفحة\s*[0-9]+\s*من\s*[0-9]+/.test(txt) && txt.indexOf('متوسطة') !== -1;
+      if (hasFooter && el.offsetWidth > 500 && el.offsetHeight > 500) {
+        leafSheets.push(el);
       }
     }
+    var sheets = leafSheets.filter(function(el) {
+      return !leafSheets.some(function(other) { return other !== el && el.contains(other); });
+    });
 
     if (sheets.length > 0) {
       sheets.forEach(function(s) {
