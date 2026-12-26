@@ -20,7 +20,7 @@ jobs:
           path: gradebook.keystore
           key: permanent-gradebook-release-key-v2
 
-      - name: Clean & Extract ZIP
+      - name: Clean, Extract & Patch Source Code Directly
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -32,9 +32,17 @@ jobs:
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
-                  clean = open(f, "rb").read().decode("utf-8", errors="ignore")
-                  clean = re.sub(r"Tajawal", "Cairo", clean, flags=re.IGNORECASE)
-                  open(f, "w", encoding="utf-8").write(clean)
+                  c = open(f, "rb").read().decode("utf-8", errors="ignore")
+                  c = re.sub(r"Tajawal", "Cairo", c, flags=re.IGNORECASE)
+                  if f.endswith(".tsx"):
+                      c = c.replace("isNativePlatform()", "false")
+                      c = re.sub(r"hidden\s+(?:sm|md|lg):inline-flex", "inline-flex", c)
+                      c = re.sub(r"hidden\s+(?:sm|md|lg):flex", "flex", c)
+                      c = re.sub(r"hidden\s+(?:sm|md|lg):block", "block", c)
+                      if any(k in f for k in ["GradeTable", "QuickGrade", "Midyear", "DailyEvaluation", "FloatingNumpad"]):
+                          c = re.sub(r"type=[\"'\'']text[\"'\'']", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"inputMode=[\"'\''](?:numeric|decimal)[\"'\'']", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                  open(f, "w", encoding="utf-8").write(c)
           '
 
       - uses: actions/setup-node@v4
