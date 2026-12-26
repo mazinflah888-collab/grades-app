@@ -34,15 +34,38 @@ jobs:
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
                   c = re.sub(r"Tajawal", "Cairo", c, flags=re.IGNORECASE)
-                  if f.endswith(".tsx"):
+                  if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
-                      c = re.sub(r"hidden\s+(?:sm|md|lg):inline-flex", "inline-flex", c)
-                      c = re.sub(r"hidden\s+(?:sm|md|lg):flex", "flex", c)
-                      c = re.sub(r"hidden\s+(?:sm|md|lg):block", "block", c)
-                      if any(k in f for k in ["GradeTable", "QuickGrade", "Midyear", "DailyEvaluation", "FloatingNumpad"]):
-                          c = re.sub(r"type=[\"'\'']text[\"'\'']", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
-                          c = re.sub(r"inputMode=[\"'\''](?:numeric|decimal)[\"'\'']", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                      c = re.sub(r"\bhidden\s+(?:sm|md|lg|xl):(?:inline-flex|flex|inline-block|block|grid)\b", "inline-flex", c)
+                      if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "FloatingNumpad"]):
+                          c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                   open(f, "w", encoding="utf-8").write(c)
+          css_print = """
+          @media print {
+            @page { margin: 0 !important; }
+            html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; width: 100% !important; height: auto !important; }
+            body * { visibility: hidden !important; }
+            .official-print-sheet, .official-print-sheet *, [class*="print-sheet"], [class*="print-sheet"] *, ._gb_ibm_sheet, ._gb_ibm_sheet * {
+              visibility: visible !important;
+              font-family: "IBM Plex Sans Arabic" !important;
+            }
+            .official-print-sheet, [class*="print-sheet"], ._gb_ibm_sheet {
+              position: relative !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: 100% !important;
+              max-width: 100% !important;
+              margin: 0 !important;
+              transform: none !important;
+              zoom: 1 !important;
+              box-shadow: none !important;
+              page-break-after: always !important;
+              break-after: page !important;
+            }
+          }
+          """
+          open("src/index.css", "a", encoding="utf-8").write(css_print)
           '
 
       - uses: actions/setup-node@v4
