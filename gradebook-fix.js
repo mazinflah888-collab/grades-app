@@ -2,12 +2,32 @@
   if (window._gbMasterFix) return;
   window._gbMasterFix = true;
 
+  function forceWebMode() {
+    if (window.Capacitor) {
+      try { window.Capacitor.isNativePlatform = function() { return false; }; } catch (e) {}
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem && !window._fsHooked) {
+        window._fsHooked = true;
+        var origWrite = window.Capacitor.Plugins.Filesystem.writeFile;
+        window.Capacitor.Plugins.Filesystem.writeFile = async function(opts) {
+          if (opts && opts.data && opts.path && window.AndroidPro) {
+            var fn = opts.path.split('/').pop();
+            if (/\.(xlsx|xls|csv|json|pdf|png|jpg|jpeg)$/i.test(fn)) {
+              singleSave(opts.encoding === 'utf8' ? opts.data : ('data:application/octet-stream;base64,' + opts.data), fn);
+              return { uri: 'saved://' + fn };
+            }
+          }
+          return origWrite.apply(this, arguments);
+        };
+      }
+    }
+  }
+  forceWebMode();
+  setInterval(forceWebMode, 800);
+
   var arDigits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   function toEnDigits(str) {
     if (!str) return str;
-    return String(str).replace(/[٠-٩]/g, function(d) {
-      return arDigits.indexOf(d);
-    });
+    return String(str).replace(/[٠-٩]/g, function(d) { return arDigits.indexOf(d); });
   }
 
   function enforceEnglishNumbers(root) {
@@ -33,29 +53,8 @@
   }, true);
 
   var pStyle = document.createElement('style');
-  pStyle.innerHTML = '._gb_ibm_sheet,._gb_ibm_sheet *{font-family:"IBM Plex Sans Arabic"!important}@media print{@page{margin:0mm!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body,*{font-family:"IBM Plex Sans Arabic"!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:100%!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{width:100%!important;max-width:100%!important;margin:0 auto!important;transform:none!important;box-shadow:none!important;border:none!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet,.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
+  pStyle.innerHTML = '._gb_ibm_sheet,._gb_ibm_sheet *{font-family:"IBM Plex Sans Arabic"!important}@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body,*{font-family:"IBM Plex Sans Arabic"!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{margin:0 auto!important;transform:none!important;zoom:1!important;box-shadow:none!important;border:none!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet,.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(pStyle);
-
-  function unhideMobileActions() {
-    var btns = document.querySelectorAll('button');
-    for (var i = 0; i < btns.length; i++) {
-      var b = btns[i];
-      var txt = (b.innerText || b.getAttribute('aria-label') || b.title || '').trim();
-      if (txt.indexOf('إدخال سريع') !== -1 || txt.indexOf('الإدخال السريع') !== -1 || txt.indexOf('صوتي') !== -1 || txt.indexOf('الإدخال الصوتي') !== -1) {
-        if (b.classList.contains('hidden')) {
-          b.classList.remove('hidden');
-          b.style.display = 'inline-flex';
-        }
-        var p = b.parentElement;
-        if (p && p.classList.contains('hidden')) {
-          p.classList.remove('hidden');
-          p.style.display = 'flex';
-          p.style.flexWrap = 'wrap';
-          p.style.gap = '6px';
-        }
-      }
-    }
-  }
 
   function isTextField(el) {
     if (!el || el.tagName !== 'INPUT') return true;
@@ -82,9 +81,24 @@
     el.setAttribute('lang', 'en');
     el.setAttribute('dir', 'ltr');
   }
+  var domObs = new MutationObserver(function(muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var added = muts[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === 'INPUT') applyNumPad(n);
+        else if (n.querySelectorAll) {
+          var list = n.querySelectorAll('input');
+          for (var k = 0; k < list.length; k++) applyNumPad(list[k]);
+        }
+      }
+    }
+  });
+  if (document.documentElement) domObs.observe(document.documentElement, { childList: true, subtree: true });
+
   function scanUI() {
     if (document.body) enforceEnglishNumbers(document.body);
-    unhideMobileActions();
     var inps = document.querySelectorAll('input');
     for (var i = 0; i < inps.length; i++) {
       if (inps[i].value && /[٠-٩]/.test(inps[i].value)) inps[i].value = toEnDigits(inps[i].value);
@@ -101,16 +115,12 @@
       }
     }
   }
+  setInterval(scanUI, 700);
 
-  setInterval(scanUI, 500);
-  document.addEventListener('pointerdown', function(e) {
+  document.addEventListener('touchstart', function(e) {
     var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
     if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
-  }, true);
-  document.addEventListener('focusin', function(e) {
-    var inp = e.target && e.target.closest ? e.target.closest('input') : e.target;
-    if (inp && inp.tagName === 'INPUT') applyNumPad(inp);
-  }, true);
+  }, { capture: true, passive: true });
 
   var _saveLock = false;
   function singleSave(dataUrl, fileName) {
@@ -152,8 +162,8 @@
     var dyn = document.getElementById('_gb_page_orient');
     if (!dyn) { dyn = document.createElement('style'); dyn.id = '_gb_page_orient'; document.head.appendChild(dyn); }
     dyn.innerHTML = o === 'landscape'
-      ? '@media print{@page{size:297mm 210mm;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:297mm!important;height:208mm!important;max-height:208mm!important;zoom:0.95!important;overflow:hidden!important}}'
-      : '@media print{@page{size:210mm 297mm;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:210mm!important;height:295mm!important;max-height:295mm!important;zoom:0.94!important;overflow:hidden!important}}';
+      ? '@media print{@page{size:1123px 794px;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:1123px!important;height:793px!important;overflow:hidden!important}}'
+      : '@media print{@page{size:794px 1123px;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:794px!important;height:1122px!important;overflow:hidden!important}}';
     if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
       window.AndroidPro.printWithOrientation(o);
     }
