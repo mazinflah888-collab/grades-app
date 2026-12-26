@@ -39,7 +39,6 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تنبيهات Grade Book", NotificationManager.IMPORTANCE_HIGH);
-            ch.enableLights(true); ch.setLightColor(Color.parseColor("#1e293b"));
             ch.enableVibration(true); ch.setShowBadge(true);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -49,9 +48,6 @@ public class MainActivity extends BridgeActivity {
                 try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
                     if (os != null) os.write(pendingBytes);
                     Toast.makeText(this, "تم حفظ الملف في ملفاتي بنجاح", Toast.LENGTH_LONG).show();
-                    if (getBridge() != null && getBridge().getWebView() != null) {
-                        getBridge().getWebView().evaluateJavascript("if(window._onNativeFileSaved) window._onNativeFileSaved();", null);
-                    }
                 } catch (Exception e) {}
             }
             pendingBytes = null;
@@ -73,7 +69,6 @@ public class MainActivity extends BridgeActivity {
             @Override public void handleOnBackPressed() { if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) getBridge().getWebView().goBack(); else moveTaskToBack(true); }
         });
     }
-
     @Override
     public void onStart() {
         super.onStart();
@@ -83,8 +78,9 @@ public class MainActivity extends BridgeActivity {
         w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings ws = w.getSettings();
-        ws.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         w.addJavascriptInterface(new ProBridge(), "AndroidPro");
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
@@ -99,7 +95,11 @@ public class MainActivity extends BridgeActivity {
         w.setDownloadListener((u, ua, cd, m, l) -> { if (u.startsWith("data:")) openSaveDialog(u, u.startsWith("data:image/png") ? "GradeBook_Chart.png" : "GradeBook_Export.xlsx"); });
     }
 
+    private long lastSaveTime = 0;
     private void openSaveDialog(String data, String name) {
+        long now = System.currentTimeMillis();
+        if (now - lastSaveTime < 2500) return;
+        lastSaveTime = now;
         runOnUiThread(() -> {
             try {
                 pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
@@ -122,11 +122,8 @@ public class MainActivity extends BridgeActivity {
                     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                     if (nm == null) return;
                     if (c <= 0 && (t == null || t.isEmpty())) { nm.cancelAll(); return; }
-                    String title = (t != null && !t.isEmpty()) ? t : "Grade Book";
-                    String body = (b != null && !b.isEmpty()) ? b : "لديك تنبيهات جديدة";
-                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                    Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), getApplicationInfo().icon);
-                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID).setSmallIcon(getApplicationInfo().icon).setLargeIcon(largeIcon).setColor(Color.parseColor("#1e293b")).setSubText("سجل الدرجات الذكي").setContentTitle(title).setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body).setBigContentTitle(title)).setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setOnlyAlertOnce(true).setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).addAction(0, "فتح السجل", pi).setAutoCancel(true).setContentIntent(pi);
+                    PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                    NotificationCompat.Builder nb = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID).setSmallIcon(getApplicationInfo().icon).setContentTitle((t != null && !t.isEmpty()) ? t : "Grade Book").setContentText((b != null && !b.isEmpty()) ? b : "لديك تنبيهات جديدة").setPriority(NotificationCompat.PRIORITY_HIGH).setOnlyAlertOnce(true).setNumber(Math.max(1, c)).setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE).setAutoCancel(true).setContentIntent(pi);
                     nm.notify(1001, nb.build());
                 } catch (Exception e) {}
             });
