@@ -1,4 +1,4 @@
-name: Build Grade Book Offline APK
+name: Build Grade Book Clean APK
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
-          rm -rf tmp_dir .aistudio .data public/assets/aistudio
+          rm -rf tmp_dir .aistudio .data public/assets/aistudio public/sw.js
           python3 -c '
           import glob, re
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
@@ -36,9 +36,10 @@ jobs:
                   c = re.sub(r"Tajawal", "Cairo", c, flags=re.IGNORECASE)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
-                      c = re.sub(r"\bhidden\s+(?:sm|md|lg|xl):(?:inline-flex|flex|inline-block|block)\b", "inline-flex", c)
-                      if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation"]):
+                      if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
+                          c = re.sub(r"readOnly=\{[^}]+\}", "readOnly={false}", c)
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Bundle Fonts Offline
+      - name: Build Web & Bundle Fonts
         run: |
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/cairo @fontsource/ibm-plex-sans-arabic
@@ -55,7 +56,7 @@ jobs:
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
-          import os, base64
+          import os, base64, re
           css = ""
           for w in ["400", "500", "600", "700"]:
               for sub in ["arabic", "latin"]:
@@ -73,12 +74,14 @@ jobs:
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
+          h = h.replace("<head>", "<head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
           h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\"></head>")
           h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
-      - name: Build & Sign Offline APK
+      - name: Build & Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
