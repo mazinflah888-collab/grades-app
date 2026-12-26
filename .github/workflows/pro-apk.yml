@@ -28,11 +28,12 @@ jobs:
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
           rm -rf tmp_dir .aistudio .data public/assets/aistudio
           python3 -c '
-          import glob
+          import glob, re
           for ext in ("**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"):
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
                   clean = open(f, "rb").read().decode("utf-8", errors="ignore")
+                  clean = re.sub(r"Tajawal", "Cairo", clean, flags=re.IGNORECASE)
                   open(f, "w", encoding="utf-8").write(clean)
           '
 
