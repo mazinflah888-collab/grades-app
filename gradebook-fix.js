@@ -3,7 +3,7 @@
   window._gbOfflinePro = true;
 
   var pStyle = document.createElement('style');
-  pStyle.innerHTML = '@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{margin:0 auto!important;transform:none!important;zoom:1!important;box-shadow:none!important;border:none!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet,.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
+  pStyle.innerHTML = '@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{margin:0 auto!important;transform:none!important;box-shadow:none!important;border:none!important;page-break-after:auto!important;break-after:auto!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}}';
   document.head.appendChild(pStyle);
 
   function scanUI() {
@@ -28,8 +28,8 @@
 
   window.print = function() {
     scanUI();
-    document.querySelectorAll('._gb_last_sheet,._gb_reset,._gb_hide').forEach(function(e) {
-      e.classList.remove('_gb_last_sheet', '_gb_reset', '_gb_hide');
+    document.querySelectorAll('._gb_reset,._gb_hide').forEach(function(e) {
+      e.classList.remove('_gb_reset', '_gb_hide');
     });
     var sheets = Array.from(document.querySelectorAll('._gb_ibm_sheet, .official-print-sheet, [class*="print-sheet"]'));
     sheets = sheets.filter(function(el) { return !sheets.some(function(other) { return other !== el && el.contains(other); }); });
@@ -45,15 +45,14 @@
           p = p.parentElement;
         }
       });
-      sheets[sheets.length - 1].classList.add('_gb_last_sheet');
     }
 
     var o = getOrient();
     var dyn = document.getElementById('_gb_page_orient');
     if (!dyn) { dyn = document.createElement('style'); dyn.id = '_gb_page_orient'; document.head.appendChild(dyn); }
     dyn.innerHTML = o === 'landscape'
-      ? '@media print{@page{size:A4 landscape;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:198mm!important;max-height:198mm!important;zoom:0.92!important;overflow:hidden!important}}'
-      : '@media print{@page{size:A4 portrait;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:282mm!important;max-height:282mm!important;zoom:0.92!important;overflow:hidden!important}}';
+      ? '@media print{@page{size:A4 landscape;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:205mm!important;max-height:205mm!important;zoom:0.94!important;overflow:hidden!important}}'
+      : '@media print{@page{size:A4 portrait;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:290mm!important;max-height:290mm!important;zoom:0.94!important;overflow:hidden!important}}';
     if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
       window.AndroidPro.printWithOrientation(o);
     }
