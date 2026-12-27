@@ -79,13 +79,12 @@ jobs:
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
-
       - name: Build & Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
-          sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/g' android/variables.gradle
-          sed -i 's/targetSdkVersion = 34/targetSdkVersion = 35/g' android/variables.gradle
+          sed -i 's/compileSdkVersion = 34/compileSdkVersion = 34/g' android/variables.gradle
+          sed -i 's/targetSdkVersion = 34/targetSdkVersion = 34/g' android/variables.gradle
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           if [ -f "icon.png" ]; then
@@ -103,7 +102,7 @@ jobs:
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
               t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowSplashScreenBackground\">#f8fafc</item>\n        <item name=\"android:windowSplashScreenAnimatedIcon\">@android:color/transparent</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
+              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
               t = t.replace("</style>", items)
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
@@ -121,12 +120,11 @@ jobs:
           if [ ! -f ../gradebook.keystore ]; then
             keytool -genkeypair -v -keystore ../gradebook.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, O=Education, C=IQ"
           fi
-          $BUILD_TOOLS/zipalign -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --out GradeBook-v${{ github.run_number }}.apk app-aligned.apk
+          $BUILD_TOOLS/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out GradeBook-v${{ github.run_number }}.apk app-aligned.apk
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.0.${{ github.run_number }}
           name: Grade Book Release v2.0.${{ github.run_number }}
           files: android/GradeBook-v${{ github.run_number }}.apk
-
