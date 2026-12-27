@@ -1,40 +1,39 @@
 (function() {
-  // 1. إجبار كيبورد الأرقام القياسي في كافة حقول الدرجات
   function fixInputs() {
     document.querySelectorAll('input').forEach(inp => {
-      const type = inp.getAttribute('type');
-      const name = (inp.name || inp.placeholder || inp.id || '').toLowerCase();
-      // استثناء حقول البحث والأسماء
-      if (type === 'search' || name.includes('بحث') || name.includes('اسم') || name.includes('name')) {
-        return;
-      }
-      if (type !== 'checkbox' && type !== 'radio' && type !== 'file' && type !== 'date') {
-        inp.setAttribute('type', 'number');
-        inp.setAttribute('inputmode', 'decimal');
-        inp.setAttribute('pattern', '[0-9]*');
-        inp.setAttribute('lang', 'en');
-        inp.style.direction = 'ltr';
-      }
+      const type = (inp.getAttribute('type') || '').toLowerCase();
+      const meta = (inp.name + ' ' + inp.placeholder + ' ' + inp.id + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
+      if (type === 'search' || /بحث|search|اسم|name|طالب|ملاحظ|note|عنوان|مدرسة|معلم/.test(meta)) return;
+      if (['checkbox', 'radio', 'file', 'date', 'time', 'password', 'email'].includes(type)) return;
+
+      if (inp.type !== 'number') inp.type = 'number';
+      inp.setAttribute('inputmode', 'decimal');
+      inp.setAttribute('step', 'any');
+      inp.setAttribute('lang', 'en');
+      inp.style.direction = 'ltr';
     });
   }
 
-  // مراقبة الصفحة باستمرار لتحديث الحقول الجديدة فوراً
-  const observer = new MutationObserver(fixInputs);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('DOMContentLoaded', fixInputs);
-  setInterval(fixInputs, 1000);
+  new MutationObserver(fixInputs).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(fixInputs, 600);
+  document.addEventListener('touchstart', fixInputs, { capture: true, passive: true });
 
-  // 2. توجيه الطباعة إلى نظام أندرويد بالاتجاه الصحيح (أفقي أو عمودي)
-  const originalPrint = window.print;
-  window.print = function() {
-    // التحقق مما إذا كانت المعاينة أفقية
-    const bodyText = document.body.innerText || '';
-    const isLandscape = bodyText.includes('أفقي') || bodyText.includes('سجل الدرجات الشامل');
-
+  function triggerNativePrint() {
+    const txt = document.body.innerText || '';
+    const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي ·') || txt.includes('سجل الدرجات الشامل');
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
-    } else {
-      originalPrint.call(window);
     }
-  };
+  }
+
+  window.print = triggerNativePrint;
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('button, [role="button"]');
+    if (!btn) return;
+    const label = (btn.innerText || btn.title || btn.getAttribute('aria-label') || '').trim();
+    if (label.includes('طباعة') || label.includes('اطبع') || label.toLowerCase().includes('print')) {
+      setTimeout(triggerNativePrint, 150);
+    }
+  }, true);
 })();
