@@ -1,4 +1,4 @@
-name: Build Grade Book Final APK
+name: Build Grade Book Samsung Fix APK
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
           path: gradebook.keystore
           key: permanent-gradebook-release-key-v2
 
-      - name: Clean & Patch Source Code Safely
+      - name: Clean & Patch Samsung Numpad + Print Engine
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -37,9 +37,9 @@ jobs:
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
-                          c = re.sub(r"\be\.target\.select\(\)", "", c)
-                          c = re.sub(r"type=\{?[\"'\'']text[\"'\'']\}?", "type=\"tel\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
-                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"tel\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\" ", c)
+                          c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\" ", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
@@ -65,7 +65,7 @@ jobs:
                       b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
                       css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
           css += "html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important;font-feature-settings:\"locl\" 0!important;font-variant-numeric:lining-nums!important}"
-          css += "@media print{html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important}}"
+          css += "@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important}html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important}}"
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
