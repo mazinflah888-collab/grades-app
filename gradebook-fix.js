@@ -1,6 +1,22 @@
 (function() {
+  const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+  const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : s;
+
+  // تحويل الأرقام العربية إلى إنجليزية تلقائياً في النصوص والحقول
+  function cleanDomNumbers() {
+    if (!document.body) return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) {
+        node.nodeValue = toEn(node.nodeValue);
+      }
+    }
+  }
+
   function fixInputs() {
     document.querySelectorAll('input').forEach(inp => {
+      if (inp.value && /[٠-٩]/.test(inp.value)) inp.value = toEn(inp.value);
       const type = (inp.getAttribute('type') || '').toLowerCase();
       const meta = (inp.name + ' ' + inp.placeholder + ' ' + inp.id + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
       if (type === 'search' || /بحث|search|اسم|name|طالب|ملاحظ|note|عنوان|مدرسة|معلم/.test(meta)) return;
@@ -14,10 +30,12 @@
     });
   }
 
-  new MutationObserver(fixInputs).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(fixInputs, 600);
+  new MutationObserver(() => { cleanDomNumbers(); fixInputs(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(() => { cleanDomNumbers(); fixInputs(); }, 600);
   document.addEventListener('touchstart', fixInputs, { capture: true, passive: true });
 
+  // ضبط الطباعة الأفقية والعمودية بدقة
   function triggerNativePrint() {
     const txt = document.body.innerText || '';
     const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي ·') || txt.includes('سجل الدرجات الشامل');
@@ -37,3 +55,4 @@
     }
   }, true);
 })();
+
