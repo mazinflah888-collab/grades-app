@@ -1,4 +1,4 @@
-name: Build Grade Book Pro Offline APK
+name: Build Grade Book Final APK
 
 on:
   push:
@@ -33,12 +33,14 @@ jobs:
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
-                  c = re.sub(r"Tajawal", "Cairo", c, flags=re.IGNORECASE)
+                  c = re.sub(r"Tajawal", "IBM Plex Sans Arabic", c, flags=re.IGNORECASE)
+                  c = re.sub(r"Cairo", "IBM Plex Sans Arabic", c, flags=re.IGNORECASE)
                   c = re.sub(r"toLocaleString\(\s*[\"'\'']ar[^\"'\'']*[\"'\'']", "toLocaleString(\"en-US\"", c)
-                  c = re.sub(r"toLocaleDateString\(\s*[\"'\'']ar[^\"'\'']*[\"'\'']", "toLocaleDateString(\"en-GB\"", c)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
+                      c = c.replace("window.Capacitor", "window._noCap")
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
+                          c = re.sub(r"\.select\(\)", "", c)
                           c = re.sub(r"readOnly=\{[^}]+\}", "readOnly={false}", c)
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
@@ -50,10 +52,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '21' }
 
-      - name: Build Web & Bundle Fonts
+      - name: Build Web & Bundle IBM Plex Font
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/cairo @fontsource/ibm-plex-sans-arabic
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
@@ -62,16 +64,11 @@ jobs:
           css = ""
           for w in ["400", "500", "600", "700"]:
               for sub in ["arabic", "latin"]:
-                  p_c = f"node_modules/@fontsource/cairo/files/cairo-{sub}-{w}-normal.woff2"
-                  if os.path.exists(p_c):
-                      b64_c = base64.b64encode(open(p_c, "rb").read()).decode()
-                      css += f"@font-face{{font-family:\"Cairo\";src:url(data:font/woff2;base64,{b64_c}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
                   p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-{sub}-{w}-normal.woff2"
                   if os.path.exists(p_i):
                       b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
                       css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal;font-display:block}}"
-          css += "html,body,*,*::before,*::after{font-family:\"Cairo\"!important}"
-          css += "._gb_ibm_sheet,._gb_ibm_sheet *,.official-print-sheet,.official-print-sheet *,[class*=\"print-sheet\"],[class*=\"print-sheet\"] *{font-family:\"IBM Plex Sans Arabic\"!important}"
+          css += "html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important;font-feature-settings:\"locl\" 0!important;font-variant-numeric:lining-nums!important}"
           css += "@media print{html,body,*,*::before,*::after{font-family:\"IBM Plex Sans Arabic\"!important}}"
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
