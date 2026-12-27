@@ -1,5 +1,5 @@
 {
-  "appId": "com.mazin.gradepro.s26",
+  "appId": "com.mazin.gradebook.pro",
   "appName": "Grade Book",
   "webDir": "dist",
   "bundledWebRuntime": false,
@@ -17,3 +17,4 @@
     }
   }
 }
+
