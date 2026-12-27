@@ -38,9 +38,8 @@ jobs:
                       c = c.replace("isNativePlatform()", "false")
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
                           c = re.sub(r"\be\.target\.select\(\)", "", c)
-                          c = re.sub(r"readOnly=\{[^}]+\}", "readOnly={false}", c)
-                          c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
-                          c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"type=\{?[\"'\'']text[\"'\'']\}?", "type=\"tel\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
+                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"tel\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\" ", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
