@@ -37,7 +37,7 @@ jobs:
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
                       if "VoiceGrade" in f or "iraqiVoice" in f:
-                          c = re.sub(r"(\w+)\.replace\(", r"String(\1).replace(/[٠-٩]/g, d => \"0123456789\"[\"٠١٢٣٤٥٦٧٨٩\".indexOf(d)]).replace(", c, count=1)
+                          c = re.sub(r"(\w+)\.replace\(", r"String(\1).replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(", c, count=1)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
