@@ -20,7 +20,7 @@ jobs:
           path: gradebook.keystore
           key: permanent-gradebook-release-key-v2
 
-      - name: Clean & Patch Samsung Numpad + Print Engine
+      - name: Clean & Patch Samsung Numpad + Print + Voice Engine
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -36,6 +36,8 @@ jobs:
                   c = re.sub(r"toLocaleString\(\s*[\"'\'']ar[^\"'\'']*[\"'\'']", "toLocaleString(\"en-US\"", c)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
+                      if "VoiceGrade" in f or "iraqiVoice" in f:
+                          c = re.sub(r"(\w+)\.replace\(", r"String(\1).replace(/[٠-٩]/g, d => \"0123456789\"[\"٠١٢٣٤٥٦٧٨٩\".indexOf(d)]).replace(", c, count=1)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
