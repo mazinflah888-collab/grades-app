@@ -20,7 +20,7 @@ jobs:
           path: gradebook.keystore
           key: permanent-gradebook-release-key-v2
 
-      - name: Clean & Patch Source Code
+      - name: Clean & Patch Source Code Safely
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name 'gradebook.keystore' ! -name '.github' ! -name '.git' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -33,14 +33,11 @@ jobs:
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
-                  c = re.sub(r"Tajawal", "IBM Plex Sans Arabic", c, flags=re.IGNORECASE)
-                  c = re.sub(r"Cairo", "IBM Plex Sans Arabic", c, flags=re.IGNORECASE)
                   c = re.sub(r"toLocaleString\(\s*[\"'\'']ar[^\"'\'']*[\"'\'']", "toLocaleString(\"en-US\"", c)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
-                      c = c.replace("window.Capacitor", "window._noCap")
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
-                          c = re.sub(r"\.select\(\)", "", c)
+                          c = re.sub(r"\be\.target\.select\(\)", "", c)
                           c = re.sub(r"readOnly=\{[^}]+\}", "readOnly={false}", c)
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
