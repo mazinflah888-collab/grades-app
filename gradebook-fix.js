@@ -2,36 +2,11 @@
   if (window._gbOfflinePro) return;
   window._gbOfflinePro = true;
 
-  var arDigits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-  function toEnDigits(s) {
-    return s ? String(s).replace(/[٠-٩]/g, function(d) { return arDigits.indexOf(d); }) : s;
-  }
-
-  function cleanNumbers(root) {
-    if (!root) return;
-    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false), n;
-    while ((n = w.nextNode())) {
-      if (n.nodeValue && /[٠-٩]/.test(n.nodeValue)) n.nodeValue = toEnDigits(n.nodeValue);
-    }
-  }
-
-  document.addEventListener('input', function(e) {
-    var el = e.target;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.value && /[٠-٩]/.test(el.value)) {
-      var v = toEnDigits(el.value);
-      var p = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-      var set = Object.getOwnPropertyDescriptor(p, 'value').set;
-      if (set) set.call(el, v); else el.value = v;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-  }, true);
-
   var pStyle = document.createElement('style');
-  pStyle.innerHTML = '._gb_ibm_sheet,._gb_ibm_sheet *{font-family:"IBM Plex Sans Arabic"!important}@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body,*{font-family:"IBM Plex Sans Arabic"!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{margin:0 auto!important;transform:none!important;zoom:1!important;box-shadow:none!important;border:none!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet,.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
+  pStyle.innerHTML = '@media print{@page{margin:0!important}html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}header,nav,aside,button,.no-print,[role="tablist"],._gb_hide{display:none!important}._gb_reset{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;zoom:1!important;display:block!important;overflow:visible!important;position:static!important;gap:0!important}._gb_ibm_sheet,.official-print-sheet,[class*="print-sheet"]{margin:0 auto!important;transform:none!important;zoom:1!important;box-shadow:none!important;border:none!important;page-break-after:always!important;break-after:page!important;page-break-inside:avoid!important;break-inside:avoid!important;box-sizing:border-box!important}._gb_last_sheet,.official-print-sheet:last-of-type,[class*="print-sheet"]:last-of-type{page-break-after:auto!important;break-after:auto!important;margin-bottom:0!important}}';
   document.head.appendChild(pStyle);
 
   function scanUI() {
-    if (document.body) cleanNumbers(document.body);
     var divs = document.querySelectorAll('div');
     for (var i = 0; i < divs.length; i++) {
       var el = divs[i];
@@ -47,7 +22,7 @@
 
   function getOrient() {
     var txt = document.body.innerText || '';
-    if (txt.indexOf('A4 أفقي') !== -1 || txt.indexOf('أفقي ·') !== -1) return 'landscape';
+    if (txt.indexOf('أفقي') !== -1) return 'landscape';
     return 'portrait';
   }
 
@@ -77,8 +52,8 @@
     var dyn = document.getElementById('_gb_page_orient');
     if (!dyn) { dyn = document.createElement('style'); dyn.id = '_gb_page_orient'; document.head.appendChild(dyn); }
     dyn.innerHTML = o === 'landscape'
-      ? '@media print{@page{size:1123px 794px;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:1123px!important;height:793px!important;overflow:hidden!important}}'
-      : '@media print{@page{size:794px 1123px;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:794px!important;height:1122px!important;overflow:hidden!important}}';
+      ? '@media print{@page{size:A4 landscape;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:198mm!important;max-height:198mm!important;zoom:0.92!important;overflow:hidden!important}}'
+      : '@media print{@page{size:A4 portrait;margin:0!important}._gb_ibm_sheet,.official-print-sheet{width:100%!important;height:282mm!important;max-height:282mm!important;zoom:0.92!important;overflow:hidden!important}}';
     if (window.AndroidPro && window.AndroidPro.printWithOrientation) {
       window.AndroidPro.printWithOrientation(o);
     }
