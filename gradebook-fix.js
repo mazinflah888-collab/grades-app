@@ -2,6 +2,30 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : s;
 
+  const style = document.createElement('style');
+  style.innerHTML = `
+    input[type="number"], input[inputmode="decimal"], td, .grade-cell {
+      direction: ltr !important;
+      unicode-bidi: isolate !important;
+      font-variant-numeric: lining-nums !important;
+      font-feature-settings: "locl" 0 !important;
+    }
+    @media print {
+      @page { margin: 0 !important; }
+      html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; background: #fff !important; }
+      header, nav, aside, button, .no-print, [role="tablist"] { display: none !important; }
+      .official-print-sheet, [class*="print-sheet"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        transform: none !important;
+        zoom: 1 !important;
+        box-shadow: none !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
   function enforceEnglish() {
     if (!document.body) return;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
@@ -22,7 +46,7 @@
   }
 
   new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  setInterval(enforceEnglish, 400);
+  setInterval(enforceEnglish, 350);
 
   function triggerPrint() {
     const txt = document.body.innerText || '';
