@@ -37,8 +37,9 @@ jobs:
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
                       if "VoiceGrade" in f or "iraqiVoice" in f:
-                          c = re.sub(r"(\w+)\.replace\(", r"String(\1).replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(", c, count=1)
+                          c = re.sub(r"(\w+)\.replace\(", lambda m: "String(" + m.group(1) + ").replace(/[\\u0660-\\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(", c, count=1)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEvaluation", "QuickDailyQuiz"]):
+                          c = re.sub(r"\be\.target\.select\(\)", "", c)
                           c = re.sub(r"type=\{?[\"'\''](?:text|tel)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"inputMode=\{?[\"'\''](?:text|numeric|decimal)[\"'\'']\}?", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\"", c)
                           c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" dir=\"ltr\" ", c)
@@ -78,6 +79,7 @@ jobs:
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
+
       - name: Build & Sign APK
         run: |
           npx cap add android || true
@@ -127,3 +129,4 @@ jobs:
           tag_name: v2.0.${{ github.run_number }}
           name: Grade Book Release v2.0.${{ github.run_number }}
           files: android/GradeBook-v${{ github.run_number }}.apk
+
