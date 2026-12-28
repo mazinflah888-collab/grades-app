@@ -19,44 +19,61 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      @page {
-        size: A4;
-        margin: 8mm !important;
-      }
       html, body {
         width: 100% !important;
-        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      body * {
-        visibility: hidden !important;
-      }
-      .official-print-sheet, .official-print-sheet *,
-      [class*="print-sheet"], [class*="print-sheet"] *,
-      [class*="PrintSheet"], [class*="PrintSheet"] * {
-        visibility: visible !important;
-      }
       .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
-        position: absolute !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 auto !important;
-        padding: 0 !important;
-        box-sizing: border-box !important;
         box-shadow: none !important;
-        border: none !important;
         transform: none !important;
       }
     }
   `;
   document.head.appendChild(style);
+
+  function convertNode(node) {
+    if (node.nodeType === 3) {
+      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) {
+        node.nodeValue = toEn(node.nodeValue);
+      }
+    } else if (node.nodeType === 1) {
+      if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') {
+        if (node.type !== 'password' && node.value && /[٠-٩]/.test(node.value)) {
+          const clean = toEn(node.value);
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+          if (setter) setter.call(node, clean); else node.value = clean;
+        }
+      }
+      node.childNodes.forEach(convertNode);
+    }
+  }
+
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type === 'characterData') {
+        convertNode(m.target);
+      } else if (m.type === 'childList') {
+        m.addedNodes.forEach(convertNode);
+      }
+    }
+  });
+
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true
+  });
+
+  document.addEventListener('click', () => {
+    requestAnimationFrame(() => convertNode(document.body));
+  }, true);
 
   document.addEventListener('input', function(e) {
     const el = e.target;
@@ -70,49 +87,22 @@
     }
   }, true);
 
-  function enforceEnglish() {
-    if (!document.body) return;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-    let node;
-    while ((node = walker.nextNode())) {
-      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) {
-        node.nodeValue = toEn(node.nodeValue);
-      }
-    }
-    document.querySelectorAll('input').forEach(inp => {
-      if (inp.value && /[٠-٩]/.test(inp.value)) {
-        const clean = toEn(inp.value);
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-        if (setter) setter.call(inp, clean); else inp.value = clean;
-      }
-    });
-  }
-
-  new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(enforceEnglish, 350);
-
-  function triggerPrint() {
-    const txt = document.body.innerText || '';
-    const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي');
-    
-    let dynPrint = document.getElementById('_gb_exact_print');
-    if (!dynPrint) {
-      dynPrint = document.createElement('style');
-      dynPrint.id = '_gb_exact_print';
-      document.head.appendChild(dynPrint);
-    }
-    
-    dynPrint.innerHTML = isLandscape 
-      ? `@media print { @page { size: A4 landscape; margin: 8mm !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 8mm !important; } }`;
-
+  const origPrint = window.print.bind(window);
+  window.print = function() {
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
-      window.AndroidPro.printPage(isLandscape);
+      const hasLandscape = Array.from(document.querySelectorAll('style')).some(s => 
+        s.innerHTML.includes('A4 landscape') || s.innerHTML.includes('size: landscape')
+      );
+      const txt = document.body.innerText || '';
+      const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
+      
+      setTimeout(() => {
+        window.AndroidPro.printPage(isLandscape);
+      }, 200);
     } else {
-      window.print();
+      origPrint();
     }
-  }
-  window.print = triggerPrint;
+  };
 
   let saveLock = false;
   function safeSave(dataUrl, fileName) {
@@ -128,6 +118,7 @@
       const t = (blob.type || '').toLowerCase();
       let ext = '';
       if (t.includes('spreadsheet') || t.includes('excel')) ext = '.xlsx';
+      else if (t.includes('pdf')) ext = '.pdf';
       else if (t.includes('json')) ext = '.json';
       else if (t.includes('csv')) ext = '.csv';
       if (ext && !saveLock) {
