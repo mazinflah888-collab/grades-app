@@ -40,9 +40,9 @@ jobs:
                           c = re.sub(r"(\w+)\.replace\(", lambda m: f"String({m.group(1)}).replace(/[\\u0660-\\u0669]/g, d => \"0123456789\"[\"\\u0660\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666\\u0667\\u0668\\u0669\".indexOf(d)]).replace(", c)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEval"]):
                           c = re.sub(r"\b\w+\.target\.select\(\)", "", c)
-                          c = re.sub(r"type=[\"\x27](?:text|tel)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\"", c)
-                          c = re.sub(r"inputMode=[\"\x27](?:numeric|decimal)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\"", c)
-                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"number\" step=\"any\" inputMode=\"decimal\" ", c)
+                          c = re.sub(r"type=[\"\x27](?:text|tel)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\"", c)
+                          c = re.sub(r"inputMode=[\"\x27](?:numeric|decimal)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\"", c)
+                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" ", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
