@@ -14,7 +14,10 @@
       "launchShowDuration": 0,
       "launchAutoHide": true,
       "backgroundColor": "#f8fafc",
-      "showSpinner": false
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": false,
+      "splashImmersive": false
     },
     "StatusBar": {
       "overlaysWebView": false,
