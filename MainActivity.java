@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.print.PrintAttributes;
@@ -75,6 +76,7 @@ public class MainActivity extends BridgeActivity {
         super.onStart();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
+        w.setBackgroundColor(Color.parseColor("#f8fafc"));
         w.addJavascriptInterface(new AndroidProBridge(this, w), "AndroidPro");
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override
