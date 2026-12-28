@@ -2,22 +2,36 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
+  // 1. اعتراض دوال تحويل الأرقام الأصلية في المتصفح (Number / String / Intl)
+  const origToLocaleString = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function(locales, options) {
+    return toEn(origToLocaleString.call(this, 'en-US', options));
+  };
+
+  const origIntlFormat = Intl.NumberFormat.prototype.format;
+  Intl.NumberFormat.prototype.format = function(num) {
+    return toEn(origIntlFormat.call(this, num));
+  };
+
+  // 2. فرض الخطوط الإنجليزية للأرقام ومنع خط سامسونج العربي
   const style = document.createElement('style');
   style.innerHTML = `
     @font-face {
-      font-family: 'StrictEnglishDigits';
-      src: local('Roboto'), local('Helvetica Neue'), local('Arial'), local('sans-serif');
+      font-family: 'StrictLatinDigits';
+      src: local('Roboto'), local('Arial'), local('Helvetica');
       unicode-range: U+0030-0039, U+0660-0669, U+002E, U+002D;
     }
     html, body, *, *::before, *::after {
-      font-family: 'StrictEnglishDigits', 'IBM Plex Sans Arabic', 'Roboto', sans-serif !important;
+      font-family: 'StrictLatinDigits', 'IBM Plex Sans Arabic', 'Roboto', sans-serif !important;
       font-variant-numeric: lining-nums tabular-nums !important;
-      font-feature-settings: "locl" 0, "numr" 0 !important;
+      font-feature-settings: "locl" 0 !important;
     }
-    input, textarea, td, th, .grade-cell, [class*="grade"], [class*="score"], [class*="num"] {
-      font-family: 'Roboto', 'Arial', sans-serif !important;
+    input, textarea, td, th, button, span, div {
+      unicode-bidi: isolate;
+    }
+    input[type="number"], input[inputmode="decimal"], td, .grade-cell {
       direction: ltr !important;
-      unicode-bidi: isolate !important;
+      font-family: 'Roboto', 'Arial', sans-serif !important;
     }
     @media print {
       html, body {
@@ -32,7 +46,22 @@
   `;
   document.head.appendChild(style);
 
-  function forceLatinEverywhere(root) {
+  // 3. اعتراض إدخال القيم في حقول الإدخال السريع والصوتي قبل وصولها لـ React
+  const valDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+  if (valDesc && valDesc.set) {
+    Object.defineProperty(window.HTMLInputElement.prototype, 'value', {
+      set: function(val) {
+        if (this.type !== 'password' && val !== null && val !== undefined) {
+          this.setAttribute('lang', 'en');
+          val = toEn(val);
+        }
+        return valDesc.set.call(this, val);
+      },
+      get: valDesc.get
+    });
+  }
+
+  function cleanAll(root) {
     if (!root) return;
     if (root.nodeType === 3) {
       if (root.nodeValue && /[٠-٩]/.test(root.nodeValue)) {
@@ -44,55 +73,36 @@
       if (root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') {
         if (root.getAttribute('lang') !== 'en') root.setAttribute('lang', 'en');
         if (root.type !== 'password' && root.value && /[٠-٩]/.test(root.value)) {
-          const clean = toEn(root.value);
-          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-          if (setter) setter.call(root, clean); else root.value = clean;
+          valDesc.set.call(root, toEn(root.value));
         }
       }
-      root.childNodes.forEach(forceLatinEverywhere);
+      root.childNodes.forEach(cleanAll);
     }
   }
 
-  const origSetVal = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-  if (origSetVal) {
-    Object.defineProperty(window.HTMLInputElement.prototype, 'value', {
-      set: function(val) {
-        if (this.type !== 'password' && val !== null && val !== undefined) {
-          this.setAttribute('lang', 'en');
-          val = toEn(val);
-        }
-        return origSetVal.call(this, val);
-      },
-      get: Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').get
-    });
-  }
-
-  const observer = new MutationObserver((mutations) => {
+  new MutationObserver((mutations) => {
     for (const m of mutations) {
-      if (m.type === 'characterData') forceLatinEverywhere(m.target);
-      else if (m.type === 'childList') m.addedNodes.forEach(forceLatinEverywhere);
+      if (m.type === 'characterData') cleanAll(m.target);
+      else if (m.type === 'childList') m.addedNodes.forEach(cleanAll);
     }
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  document.addEventListener('click', () => {
-    requestAnimationFrame(() => forceLatinEverywhere(document.body));
-  }, true);
-
-  document.addEventListener('input', function(e) {
+  document.addEventListener('click', () => requestAnimationFrame(() => cleanAll(document.body)), true);
+  document.addEventListener('input', (e) => {
     const el = e.target;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'password') {
       el.setAttribute('lang', 'en');
       const clean = toEn(el.value);
-      if (el.value !== clean && origSetVal) {
-        origSetVal.call(el, clean);
+      if (el.value !== clean && valDesc && valDesc.set) {
+        valDesc.set.call(el, clean);
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }
   }, true);
 
-  setInterval(() => forceLatinEverywhere(document.body), 400);
+  setInterval(() => cleanAll(document.body), 300);
 
+  // 4. ربط الطباعة مع الأندرويد
   const origPrint = window.print.bind(window);
   window.print = function() {
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
@@ -101,14 +111,13 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
-      setTimeout(() => {
-        window.AndroidPro.printPage(isLandscape);
-      }, 200);
+      setTimeout(() => window.AndroidPro.printPage(isLandscape), 200);
     } else {
       origPrint();
     }
   };
 
+  // 5. حفظ الملفات
   let saveLock = false;
   function safeSave(dataUrl, fileName) {
     if (saveLock || !window.AndroidPro || !window.AndroidPro.saveFile) return;
