@@ -72,14 +72,7 @@ jobs:
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
-          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<head>", "<head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-          h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\"></head>")
-          h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
-          open("index.html", "w", encoding="utf-8").write(h)
-          '
-          npm run build
-      - name: Build & Sign APK
+          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)      - name: Build & Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
@@ -103,7 +96,7 @@ jobs:
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, encoding="utf-8").read()
               t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
+              items = "<item name=\"windowActionBar\">false</item>\n        <item name=\"windowNoTitle\">true</item>\n        <item name=\"android:windowBackground\">#0f766e</item>\n        <item name=\"android:windowSplashScreenBackground\">#0f766e</item>\n        <item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/ic_launcher_foreground</item>\n        <item name=\"android:windowLightStatusBar\">true</item>\n        <item name=\"android:windowLightNavigationBar\">true</item>\n        <item name=\"android:statusBarColor\">#f8fafc</item>\n        <item name=\"android:navigationBarColor\">#f8fafc</item>\n    </style>"
               t = t.replace("</style>", items)
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
@@ -129,3 +122,10 @@ jobs:
           tag_name: v2.0.${{ github.run_number }}
           name: Grade Book Release v2.0.${{ github.run_number }}
           files: android/GradeBook-v${{ github.run_number }}.apk
+
+          h = h.replace("<head>", "<head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
+          h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\"></head>")
+          h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
+          open("index.html", "w", encoding="utf-8").write(h)
+          '
+          npm run build
