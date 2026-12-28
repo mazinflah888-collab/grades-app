@@ -36,6 +36,8 @@ jobs:
                   c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
+                      if any(k in f for k in ["Print", "print", "Sheet", "sheet"]):
+                          c = c.replace("window.innerWidth", "1024").replace("window.innerHeight", "900")
                       if "VoiceGrade" in f or "iraqiVoice" in f:
                           c = re.sub(r"(\w+)\.replace\(", lambda m: f"String({m.group(1)}).replace(/[\\u0660-\\u0669]/g, d => \"0123456789\"[\"\\u0660\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666\\u0667\\u0668\\u0669\".indexOf(d)]).replace(", c)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEval"]):
