@@ -58,8 +58,9 @@ jobs:
 
       - name: Build Web & Bundle IBM Plex Font
         run: |
+          npm uninstall @capacitor/splash-screen || true
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
@@ -77,13 +78,12 @@ jobs:
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
           h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
+          h = h.replace("<" + "head>", "<" + "head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
           h = h.replace("</" + "head>", f"  <link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\">\n</" + "head>")
           h = h.replace("</" + "body>", f"  <script src=\"/gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
-
       - name: Build & Sign APK
         run: |
           npx cap add android || true
@@ -101,14 +101,14 @@ jobs:
           python3 -c '
           import glob, re, os, base64
           os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
-          xml_b64 = "PHNoYXBlIHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+PHNvbGlkIGFuZHJvaWQ6Y29sb3I9IiNmOGZhZmMiLz48L3NoYXBlPg=="
-          open("android/app/src/main/res/drawable/empty_splash.xml", "wb").write(base64.b64decode(xml_b64))
+          xml_b64 = "PHNoYXBlIHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+PHNvbGlkIGFuZHJvaWQ6Y29sb3I9IiMwMDAwMDAwMCIvPjwvc2hhcGU+"
+          open("android/app/src/main/res/drawable/no_icon_splash.xml", "wb").write(base64.b64decode(xml_b64))
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
               t = open(f, "r", encoding="utf-8").read()
               t = re.sub(r"<string name=\"app_name\">.*?</" + "string>", "<string name=\"app_name\">Grade Book</" + "string>", t)
               t = re.sub(r"<string name=\"title_activity_main\">.*?</" + "string>", "<string name=\"title_activity_main\">Grade Book</" + "string>", t)
               open(f, "w", encoding="utf-8").write(t)
-          items_b64 = "PGl0ZW0gbmFtZT0id2luZG93QWN0aW9uQmFyIj5mYWxzZTwvaXRlbT4KPGl0ZW0gbmFtZT0id2luZG93Tm9UaXRsZSI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dCYWNrZ3JvdW5kIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOnN0YXR1c0JhckNvbG9yIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOm5hdmlnYXRpb25CYXJDb2xvciI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodFN0YXR1c0JhciI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodE5hdmlnYXRpb25CYXIiPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93RGlzYWJsZVByZXZpZXciPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93U3BsYXNoU2NyZWVuQmFja2dyb3VuZCI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dTcGxhc2hTY3JlZW5BbmltYXRlZEljb24iPkBkcmF3YWJsZS9lbXB0eV9zcGxhc2g8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93U3BsYXNoU2NyZWVuQW5pbWF0aW9uRHVyYXRpb24iPjA8L2l0ZW0+"
+          items_b64 = "PGl0ZW0gbmFtZT0id2luZG93QWN0aW9uQmFyIj5mYWxzZTwvaXRlbT4KPGl0ZW0gbmFtZT0id2luZG93Tm9UaXRsZSI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dCYWNrZ3JvdW5kIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOnN0YXR1c0JhckNvbG9yIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOm5hdmlnYXRpb25CYXJDb2xvciI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodFN0YXR1c0JhciI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodE5hdmlnYXRpb25CYXIiPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93RGlzYWJsZVByZXZpZXciPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93U3BsYXNoU2NyZWVuQmFja2dyb3VuZCI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dTcGxhc2hTY3JlZW5BbmltYXRlZEljb24iPkBkcmF3YWJsZS9ub19pY29uX3NwbGFzaDwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dTcGxhc2hTY3JlZW5BbmltYXRpb25EdXJhdGlvbiI+MDwvaXRlbT4="
           items = base64.b64decode(items_b64).decode("utf-8")
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, "r", encoding="utf-8").read()
@@ -117,7 +117,7 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application"
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
           open(p, "w", encoding="utf-8").write(t.replace("<application", perms, 1))
           '
           TARGET_JAVA=$(find android/app/src/main/java -name "MainActivity.java")
