@@ -108,17 +108,7 @@ jobs:
           for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
               t = open(f, "r", encoding="utf-8").read()
               t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              items = """<item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-        <item name="android:windowBackground">#f8fafc</item>
-        <item name="android:statusBarColor">#f8fafc</item>
-        <item name="android:navigationBarColor">#f8fafc</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowDisablePreview">true</item>
-        <item name="android:windowSplashScreenBackground">#f8fafc</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/empty_splash</item>
-        <item name="android:windowSplashScreenAnimationDuration">0</item>"""
+              items = "<item name=\"windowActionBar\">false</item>\n<item name=\"windowNoTitle\">true</item>\n<item name=\"android:windowBackground\">#f8fafc</item>\n<item name=\"android:statusBarColor\">#f8fafc</item>\n<item name=\"android:navigationBarColor\">#f8fafc</item>\n<item name=\"android:windowLightStatusBar\">true</item>\n<item name=\"android:windowLightNavigationBar\">true</item>\n<item name=\"android:windowDisablePreview\">true</item>\n<item name=\"android:windowSplashScreenBackground\">#f8fafc</item>\n<item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/empty_splash</item>\n<item name=\"android:windowSplashScreenAnimationDuration\">0</item>"
               t = t.replace("</style>", items + "\n    </style>")
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
