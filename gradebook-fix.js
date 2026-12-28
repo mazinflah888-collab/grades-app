@@ -2,16 +2,15 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : s;
 
-  // 1. إجبار المتصفح على رسم الأرقام بخط لاتيني قياسي (0-9) لمنع الخط العربي من تحويلها بصرياً
   const style = document.createElement('style');
   style.innerHTML = `
     @font-face {
-      font-family: 'ForceLatinDigits';
-      src: local('Roboto'), local('Arial'), local('Helvetica');
+      font-family: 'LatinDigits';
+      src: local('Roboto'), local('Arial');
       unicode-range: U+0030-0039, U+0660-0669;
     }
     body, input, td, th, span, div, p, button {
-      font-family: 'ForceLatinDigits', 'IBM Plex Sans Arabic', sans-serif !important;
+      font-family: 'LatinDigits', 'IBM Plex Sans Arabic', sans-serif !important;
       font-variant-numeric: lining-nums !important;
       font-feature-settings: "locl" 0 !important;
     }
@@ -20,34 +19,50 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      @page { margin: 0 !important; }
-      html, body, #root {
-        margin: 0 !important; padding: 0 !important;
-        width: 100% !important; max-width: 100% !important;
+      @page {
+        margin: 0 !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      header, nav, aside, button, .no-print, [role="tablist"] { display: none !important; }
-      div[style*="794px"], div[style*="1123px"], .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
-        width: 100% !important; max-width: 100% !important; min-width: 0 !important;
-        margin: 0 auto !important; box-shadow: none !important; border: none !important;
+      body * {
+        visibility: hidden !important;
       }
-      table { width: 100% !important; max-width: 100% !important; }
+      .official-print-sheet, .official-print-sheet *,
+      [class*="print-sheet"], [class*="print-sheet"] *,
+      [class*="PrintSheet"], [class*="PrintSheet"] * {
+        visibility: visible !important;
+      }
+      .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        margin: 0 !important;
+        padding: 3mm !important;
+        box-sizing: border-box !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
     }
   `;
   document.head.appendChild(style);
 
-  // 2. تحويل أي رقم عربي فور كتابته أو ضغطه قبل وصوله لـ React
   document.addEventListener('input', function(e) {
     const el = e.target;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
-      if (el.value && /[٠-٩]/.test(el.value)) {
-        const clean = toEn(el.value);
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        if (setter) setter.call(el, clean); else el.value = clean;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.value && /[٠-٩]/.test(el.value)) {
+      const clean = toEn(el.value);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      if (setter) setter.call(el, clean); else el.value = clean;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
     }
   }, true);
 
@@ -56,9 +71,7 @@
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
     let node;
     while ((node = walker.nextNode())) {
-      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) {
-        node.nodeValue = toEn(node.nodeValue);
-      }
+      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) node.nodeValue = toEn(node.nodeValue);
     }
     document.querySelectorAll('input').forEach(inp => {
       if (inp.value && /[٠-٩]/.test(inp.value)) {
@@ -70,7 +83,7 @@
   }
 
   new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  setInterval(enforceEnglish, 300);
+  setInterval(enforceEnglish, 350);
 
   function triggerPrint() {
     const txt = document.body.innerText || '';
@@ -84,8 +97,8 @@
     }
 
     dynPrint.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } body { zoom: 0.86 !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 0 !important; } body { zoom: 0.94 !important; } }`;
+      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0 !important; } }`;
 
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
