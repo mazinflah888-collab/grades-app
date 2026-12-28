@@ -18,6 +18,8 @@
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
+        max-width: 100% !important;
+        overflow-x: hidden !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
@@ -28,13 +30,17 @@
       .official-print-sheet, [class*="print-sheet"] {
         width: 100% !important;
         max-width: 100% !important;
-        margin: 0 auto !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+        padding: 4mm !important;
         box-shadow: none !important;
         border: none !important;
-        page-break-after: auto !important;
-        break-after: auto !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
+      }
+      .official-print-sheet table, [class*="print-sheet"] table {
+        width: 100% !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
       }
     }
   `;
@@ -74,8 +80,8 @@
     }
 
     dynPrint.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { zoom: 0.85 !important; width: 100% !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { zoom: 0.88 !important; width: 100% !important; } }`;
+      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { width: 297mm !important; max-width: 297mm !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { width: 210mm !important; max-width: 210mm !important; } }`;
 
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
