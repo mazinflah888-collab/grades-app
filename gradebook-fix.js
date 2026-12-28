@@ -1,6 +1,6 @@
 (function() {
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-  const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : s;
+  const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
   const style = document.createElement('style');
   style.innerHTML = `
@@ -20,13 +20,14 @@
     }
     @media print {
       @page {
-        margin: 0 !important;
+        size: A4;
+        margin: 8mm !important;
       }
       html, body {
+        width: 100% !important;
+        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
@@ -40,17 +41,18 @@
         visibility: visible !important;
       }
       .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
-        position: fixed !important;
+        position: absolute !important;
         top: 0 !important;
         left: 0 !important;
         right: 0 !important;
-        width: 100vw !important;
-        max-width: 100vw !important;
-        margin: 0 !important;
-        padding: 3mm !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
         box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
+        transform: none !important;
       }
     }
   `;
@@ -58,11 +60,13 @@
 
   document.addEventListener('input', function(e) {
     const el = e.target;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.value && /[٠-٩]/.test(el.value)) {
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'password') {
       const clean = toEn(el.value);
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-      if (setter) setter.call(el, clean); else el.value = clean;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (el.value !== clean) {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+        if (setter) setter.call(el, clean); else el.value = clean;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     }
   }, true);
 
@@ -71,37 +75,41 @@
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
     let node;
     while ((node = walker.nextNode())) {
-      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) node.nodeValue = toEn(node.nodeValue);
+      if (node.nodeValue && /[٠-٩]/.test(node.nodeValue)) {
+        node.nodeValue = toEn(node.nodeValue);
+      }
     }
     document.querySelectorAll('input').forEach(inp => {
       if (inp.value && /[٠-٩]/.test(inp.value)) {
         const clean = toEn(inp.value);
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
         if (setter) setter.call(inp, clean); else inp.value = clean;
       }
     });
   }
 
-  new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(enforceEnglish, 350);
 
   function triggerPrint() {
     const txt = document.body.innerText || '';
-    const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي ·') || txt.includes('سجل الدرجات الشامل');
-
+    const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي');
+    
     let dynPrint = document.getElementById('_gb_exact_print');
     if (!dynPrint) {
       dynPrint = document.createElement('style');
       dynPrint.id = '_gb_exact_print';
       document.head.appendChild(dynPrint);
     }
-
-    dynPrint.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 0 !important; } }`;
+    
+    dynPrint.innerHTML = isLandscape 
+      ? `@media print { @page { size: A4 landscape; margin: 8mm !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 8mm !important; } }`;
 
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
+    } else {
+      window.print();
     }
   }
   window.print = triggerPrint;
@@ -133,7 +141,7 @@
 
   const origClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function() {
-    if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
+    if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:'))) {
       const fn = this.download || '';
       if (/\.(xlsx|xls|csv|json|pdf|png|jpg)$/i.test(fn)) {
         if (this.href.startsWith('data:')) { safeSave(this.href, fn); return; }
