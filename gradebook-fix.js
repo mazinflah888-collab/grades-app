@@ -11,16 +11,30 @@
       font-feature-settings: "locl" 0 !important;
     }
     @media print {
-      @page { margin: 0 !important; }
-      html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; background: #fff !important; }
-      header, nav, aside, button, .no-print, [role="tablist"] { display: none !important; }
+      @page {
+        margin: 0 !important;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      header, nav, aside, button, .no-print, [role="tablist"] {
+        display: none !important;
+      }
       .official-print-sheet, [class*="print-sheet"] {
         width: 100% !important;
         max-width: 100% !important;
         margin: 0 auto !important;
-        transform: none !important;
-        zoom: 1 !important;
         box-shadow: none !important;
+        border: none !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
       }
     }
   `;
@@ -46,11 +60,23 @@
   }
 
   new MutationObserver(enforceEnglish).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  setInterval(enforceEnglish, 350);
+  setInterval(enforceEnglish, 400);
 
   function triggerPrint() {
     const txt = document.body.innerText || '';
     const isLandscape = txt.includes('A4 أفقي') || txt.includes('أفقي ·') || txt.includes('سجل الدرجات الشامل');
+
+    let dynPrint = document.getElementById('_gb_exact_print');
+    if (!dynPrint) {
+      dynPrint = document.createElement('style');
+      dynPrint.id = '_gb_exact_print';
+      document.head.appendChild(dynPrint);
+    }
+
+    dynPrint.innerHTML = isLandscape
+      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { zoom: 0.85 !important; width: 100% !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { zoom: 0.88 !important; width: 100% !important; } }`;
+
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
     }
