@@ -72,7 +72,15 @@ jobs:
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
-          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)      - name: Build & Sign APK
+          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
+          h = h.replace("<head>", "<head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
+          h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\"></head>")
+          h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
+          open("index.html", "w", encoding="utf-8").write(h)
+          '
+          npm run build
+
+      - name: Build & Sign APK
         run: |
           npx cap add android || true
           sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' android/variables.gradle
@@ -83,7 +91,7 @@ jobs:
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/g' android/app/build.gradle
           if [ -f "icon.png" ]; then
             mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png
-            npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
+            npx capacitor-assets generate --android --iconBackgroundColor '#0f766e'
           fi
           npx cap sync android
           python3 -c '
@@ -122,10 +130,3 @@ jobs:
           tag_name: v2.0.${{ github.run_number }}
           name: Grade Book Release v2.0.${{ github.run_number }}
           files: android/GradeBook-v${{ github.run_number }}.apk
-
-          h = h.replace("<head>", "<head>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-          h = h.replace("</head>", f"<link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\"></head>")
-          h = h.replace("</body>", f"<script src=\"/gradebook-fix.js?v={v}\"></script></body>")
-          open("index.html", "w", encoding="utf-8").write(h)
-          '
-          npm run build
