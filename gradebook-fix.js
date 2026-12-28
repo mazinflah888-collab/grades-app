@@ -14,12 +14,11 @@
       @page {
         margin: 0 !important;
       }
-      html, body {
+      html, body, #root {
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        overflow-x: hidden !important;
         background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
@@ -27,20 +26,17 @@
       header, nav, aside, button, .no-print, [role="tablist"] {
         display: none !important;
       }
-      .official-print-sheet, [class*="print-sheet"] {
+      div[style*="794px"], div[style*="1123px"], .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
-        box-sizing: border-box !important;
-        margin: 0 !important;
-        padding: 4mm !important;
+        margin: 0 auto !important;
         box-shadow: none !important;
         border: none !important;
       }
-      .official-print-sheet table, [class*="print-sheet"] table {
+      table {
         width: 100% !important;
         max-width: 100% !important;
-        table-layout: fixed !important;
       }
     }
   `;
@@ -80,8 +76,8 @@
     }
 
     dynPrint.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { width: 297mm !important; max-width: 297mm !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 0 !important; } .official-print-sheet, [class*="print-sheet"] { width: 210mm !important; max-width: 210mm !important; } }`;
+      ? `@media print { @page { size: A4 landscape; margin: 0 !important; } body { zoom: 0.86 !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0 !important; } body { zoom: 0.94 !important; } }`;
 
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.AndroidPro.printPage(isLandscape);
