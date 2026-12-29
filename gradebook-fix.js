@@ -2,11 +2,6 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
-  const pageOrientationStyle = document.createElement('style');
-  pageOrientationStyle.id = '_gb_page_orientation';
-  pageOrientationStyle.innerHTML = `@media print { @page { size: A4 portrait; margin: 4mm; } }`;
-  document.head.insertBefore(pageOrientationStyle, document.head.firstChild);
-
   const style = document.createElement('style');
   style.innerHTML = `
     html, body, *, *::before, *::after {
@@ -17,64 +12,9 @@
       direction: ltr !important;
       unicode-bidi: isolate !important;
     }
-    @media print {
-      html, body {
-        width: 100% !important;
-        height: auto !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #ffffff !important;
-        overflow: visible !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-      body * { visibility: hidden !important; }
-      .official-print-sheet, .official-print-sheet *,
-      [class*="print-sheet"], [class*="print-sheet"] *,
-      [class*="PrintSheet"], [class*="PrintSheet"] * {
-        visibility: visible !important;
-      }
-      div:has(> .official-print-sheet),
-      div:has(> [class*="print-sheet"]),
-      div:has(> [class*="PrintSheet"]),
-      div:has(> div > .official-print-sheet) {
-        transform: none !important;
-        zoom: 1 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: visible !important;
-      }
-      .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
-        position: relative !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        margin: 0 auto !important;
-        padding: 0 !important;
-        box-sizing: border-box !important;
-        box-shadow: none !important;
-        border: none !important;
-        transform: none !important;
-        zoom: 1 !important;
-        overflow: visible !important;
-        page-break-after: always !important;
-        break-after: page !important;
-      }
-      .official-print-sheet table, [class*="print-sheet"] table, [class*="PrintSheet"] table {
-        width: 100% !important;
-        max-width: 100% !important;
-      }
-      .official-print-sheet:last-of-type, [class*="print-sheet"]:last-of-type, [class*="PrintSheet"]:last-of-type {
-        page-break-after: auto !important;
-        break-after: auto !important;
-      }
-    }
   `;
   document.head.appendChild(style);
+
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -110,7 +50,6 @@
       else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-
   function isCurrentSheetLandscape() {
     const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
     const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
@@ -136,27 +75,89 @@
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     if (printBusy) return;
     cleanTextNodes(document.body);
-    if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
+    if (!window.AndroidPro) {
       origPrint();
       return;
     }
-    printBusy = true;
-    setTimeout(() => { printBusy = false; }, 3500);
+
+    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'))
+      .filter(s => s.offsetParent !== null || s.innerHTML.trim().length > 50);
 
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
       : isCurrentSheetLandscape();
 
-    pageOrientationStyle.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
-      : `@media print { @page { size: A4 portrait; margin: 4mm; } }`;
+    if (sheets.length > 0 && typeof window.AndroidPro.printHtml === 'function') {
+      printBusy = true;
+      setTimeout(() => { printBusy = false; }, 1500);
 
-    window.AndroidPro.printPage(isLandscape);
+      let allStyles = '';
+      document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+        allStyles += el.outerHTML + '\n';
+      });
+
+      let sheetsHtml = '';
+      sheets.forEach(s => {
+        const clone = s.cloneNode(true);
+        clone.style.transform = 'none';
+        clone.style.zoom = '1';
+        clone.style.width = '100%';
+        clone.style.maxWidth = '100%';
+        clone.style.margin = '0';
+        clone.style.boxShadow = 'none';
+        sheetsHtml += '<div class="print-page-wrapper">' + clone.outerHTML + '</div>\n';
+      });
+
+      const fullDoc = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+${allStyles}
+<style>
+  @page { size: ${isLandscape ? 'A4 landscape' : 'A4 portrait'}; margin: 4mm; }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-page-wrapper {
+    width: 100% !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+  .print-page-wrapper:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+  .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    zoom: 1 !important;
+  }
+</style>
+</head>
+<body>${sheetsHtml}</body>
+</html>`;
+
+      window.AndroidPro.printHtml(fullDoc, isLandscape);
+      return;
+    }
+
+    if (typeof window.AndroidPro.printPage === 'function') {
+      printBusy = true;
+      setTimeout(() => { printBusy = false; }, 1500);
+      window.AndroidPro.printPage(isLandscape);
+    }
   };
 
   const origPrint = window.print.bind(window);
   window.print = function() {
-    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
+    if (window.AndroidPro) {
       window.triggerSmartAndroidPrint();
     } else {
       origPrint();
@@ -169,7 +170,7 @@
   function sendToAndroidSave(dataUrl, fileName) {
     if (saveLock || !window.AndroidPro || typeof window.AndroidPro.saveFile !== 'function') return;
     saveLock = true;
-    setTimeout(() => { saveLock = false; }, 1500);
+    setTimeout(() => { saveLock = false; }, 1000);
     window.AndroidPro.saveFile(dataUrl, fileName);
   }
 
