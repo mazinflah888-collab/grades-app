@@ -2,8 +2,7 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
-  const style = document.createElement('style');
-  style.innerHTML = `
+  const coreCSS = `
     html, body, *, *::before, *::after {
       font-variant-numeric: lining-nums tabular-nums !important;
       font-feature-settings: "locl" 0 !important;
@@ -74,6 +73,9 @@
       }
     }
   `;
+
+  const style = document.createElement('style');
+  style.innerHTML = coreCSS;
   document.head.appendChild(style);
 
   if (typeof window !== 'undefined') {
@@ -104,11 +106,25 @@
       root.childNodes.forEach(cleanTextNodes);
     }
   }
-
   new MutationObserver((mutations) => {
     for (const m of mutations) {
       if (m.type === 'characterData') cleanTextNodes(m.target);
-      else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
+      else if (m.type === 'childList') {
+        m.addedNodes.forEach(node => {
+          cleanTextNodes(node);
+          if (node.tagName === 'IFRAME') {
+            node.addEventListener('load', () => {
+              try {
+                if (node.contentWindow) {
+                  node.contentWindow.print = function() {
+                    triggerAndroidPrint();
+                  };
+                }
+              } catch (e) {}
+            });
+          }
+        });
+      }
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
@@ -182,6 +198,18 @@
   window.print = function() {
     if (!triggerAndroidPrint()) origPrint();
   };
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest ? e.target.closest('button') : null;
+    if (btn && !isPrintingNow) {
+      const txt = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
+      if (txt === 'طباعة' || txt === 'طباعة السجل' || txt === 'طباعة الورقة' || txt === 'طباعة الكشف') {
+        setTimeout(() => {
+          triggerAndroidPrint();
+        }, 250);
+      }
+    }
+  }, true);
 
   const blobRegistry = new Map();
   let saveLock = false;
