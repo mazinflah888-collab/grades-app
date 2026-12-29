@@ -67,6 +67,39 @@
   `;
   document.head.appendChild(style);
 
+  // ربط إشعارات الويب مع نظام إشعارات أندرويد الأصلي
+  if (typeof window !== 'undefined') {
+    const NativeNotification = function(title, options) {
+      const body = (options && options.body) ? options.body : '';
+      if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
+        window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
+      }
+      this.title = title;
+      this.body = body;
+      this.close = function() {};
+    };
+    NativeNotification.permission = 'granted';
+    NativeNotification.requestPermission = function(cb) {
+      if (typeof cb === 'function') cb('granted');
+      return Promise.resolve('granted');
+    };
+    window.Notification = NativeNotification;
+
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(reg => {
+        if (reg && reg.showNotification) {
+          reg.showNotification = function(title, options) {
+            const body = (options && options.body) ? options.body : '';
+            if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
+              window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
+            }
+            return Promise.resolve();
+          };
+        }
+      }).catch(() => {});
+    }
+  }
+
   function cleanTextNodes(root) {
     if (!root) return;
     if (root.nodeType === 3) {
@@ -99,8 +132,7 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
-      
-      // تهيئة الأوراق للطباعة قبل إرسالها لمحرك أندرويد مباشرة
+
       const sheets = document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
       const savedStyles = [];
       sheets.forEach(s => {
