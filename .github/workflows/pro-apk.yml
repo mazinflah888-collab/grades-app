@@ -1,4 +1,4 @@
-name: Build Grade Book Final Pro APK
+name: Build Grade Book Clean Signed APK
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare & Patch Source Engine
+      - name: Prepare Project
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '.git' ! -name '*.zip' ! -name '*.keystore' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -52,9 +52,9 @@ jobs:
 
       - name: Install Dependencies & Build Web
         run: |
-          npm uninstall @capacitor/share @capacitor/filesystem || true
+          npm uninstall @capacitor/share @capacitor/filesystem @capacitor/local-notifications @capacitor/haptics @capacitor/splash-screen || true
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6 @capacitor/local-notifications@6 @capacitor/haptics@6
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
           if [ -f "gradebook-fix.js" ]; then
@@ -106,7 +106,7 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
           t = t.replace("<application", perms, 1)
           rec = "    <receiver android:name=\".MainActivity$SmartReminderReceiver\" android:exported=\"false\" />\n    </" + "application>"
           t = t.replace("</" + "application>", rec, 1)
@@ -123,7 +123,7 @@ jobs:
             keytool -genkeypair -v -keystore ../gradebook.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, OU=Edu, O=School, L=Ramadi, S=Anbar, C=IQ"
           fi
           $BUILD_TOOLS/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
-          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --v1-signing-enabled true --v2-signing-enabled true --out ../GradeBook-v${{ github.run_number }}.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ../GradeBook-v${{ github.run_number }}.apk app-aligned.apk
 
       - name: Save Keystore Permanently
         run: |
