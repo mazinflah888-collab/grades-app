@@ -13,9 +13,7 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      @page {
-        margin: 0mm !important;
-      }
+      @page { margin: 0mm !important; }
       html, body {
         width: 100% !important;
         height: auto !important;
@@ -26,15 +24,10 @@
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      body * {
-        visibility: hidden !important;
-      }
-      .official-print-sheet,
-      .official-print-sheet *,
-      [class*="print-sheet"],
-      [class*="print-sheet"] *,
-      [class*="PrintSheet"],
-      [class*="PrintSheet"] * {
+      body * { visibility: hidden !important; }
+      .official-print-sheet, .official-print-sheet *,
+      [class*="print-sheet"], [class*="print-sheet"] *,
+      [class*="PrintSheet"], [class*="PrintSheet"] * {
         visibility: visible !important;
       }
       div:has(> .official-print-sheet),
@@ -49,9 +42,7 @@
         padding: 0 !important;
         overflow: visible !important;
       }
-      .official-print-sheet,
-      [class*="print-sheet"],
-      [class*="PrintSheet"] {
+      .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
         position: relative !important;
         left: 0 !important;
         top: 0 !important;
@@ -59,25 +50,25 @@
         max-width: 100% !important;
         min-width: 100% !important;
         margin: 0 !important;
-        padding: 3mm !important;
+        padding: 2.5mm !important;
         box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
         zoom: 1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
       }
-      .official-print-sheet table,
-      [class*="print-sheet"] table,
-      [class*="PrintSheet"] table {
+      .official-print-sheet table, [class*="print-sheet"] table, [class*="PrintSheet"] table {
         width: 100% !important;
+        flex: 1 1 auto !important;
       }
-      .official-print-sheet:last-of-type,
-      [class*="print-sheet"]:last-of-type,
-      [class*="PrintSheet"]:last-of-type {
+      .official-print-sheet:last-of-type, [class*="print-sheet"]:last-of-type, [class*="PrintSheet"]:last-of-type {
         page-break-after: auto !important;
         break-after: auto !important;
       }
@@ -101,28 +92,12 @@
       return Promise.resolve('granted');
     };
     window.Notification = NativeNotification;
-
-    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-      navigator.serviceWorker.ready.then(reg => {
-        if (reg && reg.showNotification) {
-          reg.showNotification = function(title, options) {
-            const body = (options && options.body) ? options.body : '';
-            if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
-              window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
-            }
-            return Promise.resolve();
-          };
-        }
-      }).catch(() => {});
-    }
   }
 
   function cleanTextNodes(root) {
     if (!root) return;
     if (root.nodeType === 3) {
-      if (root.nodeValue && /[٠-٩]/.test(root.nodeValue)) {
-        root.nodeValue = toEn(root.nodeValue);
-      }
+      if (root.nodeValue && /[٠-٩]/.test(root.nodeValue)) root.nodeValue = toEn(root.nodeValue);
       return;
     }
     if (root.nodeType === 1 && root.tagName !== 'INPUT' && root.tagName !== 'TEXTAREA' && root.tagName !== 'SCRIPT' && root.tagName !== 'STYLE') {
@@ -137,54 +112,67 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  function detectSmartOrientation() {
+  function detectAccurateOrientation() {
     const hasLandscapeStyle = Array.from(document.querySelectorAll('style')).some(s =>
-      /A4\s+landscape|size:\s*landscape/i.test(s.innerHTML)
+      /@page[^}]*size:\s*(?:A4\s+)?landscape/i.test(s.innerHTML)
     );
     if (hasLandscapeStyle) return true;
 
-    const sheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
-    if (sheet) {
-      if (/landscape/i.test(sheet.className)) return true;
-      const ow = sheet.offsetWidth || sheet.scrollWidth;
-      const oh = sheet.offsetHeight || sheet.scrollHeight;
-      if (ow > 0 && oh > 0 && ow > oh) {
-        return true;
-      }
+    const hasPortraitStyle = Array.from(document.querySelectorAll('style')).some(s =>
+      /@page[^}]*size:\s*(?:A4\s+)?portrait/i.test(s.innerHTML)
+    );
+    if (hasPortraitStyle) return false;
+
+    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
+    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
+    if (activeSheet) {
+      if (/portrait/i.test(activeSheet.className)) return false;
+      if (/landscape/i.test(activeSheet.className)) return true;
+      const ow = activeSheet.offsetWidth || activeSheet.scrollWidth;
+      const oh = activeSheet.offsetHeight || activeSheet.scrollHeight;
+      if (ow > 0 && oh > 0) return ow > oh;
     }
 
-    const fullText = document.body.textContent || '';
-    if (fullText.includes('A4 أفقي') || fullText.includes('سجل الدرجات الشامل')) {
-      return true;
-    }
+    const buttons = Array.from(document.querySelectorAll('button'));
+    const activePortraitBtn = buttons.find(b =>
+      b.innerText && b.innerText.includes('عمودي') &&
+      (b.getAttribute('aria-pressed') === 'true' || /bg-(?:indigo|blue|emerald|slate-900|primary)|active|selected/i.test(b.className))
+    );
+    if (activePortraitBtn) return false;
+
+    const activeLandscapeBtn = buttons.find(b =>
+      b.innerText && b.innerText.includes('أفقي') &&
+      (b.getAttribute('aria-pressed') === 'true' || /bg-(?:indigo|blue|emerald|slate-900|primary)|active|selected/i.test(b.className))
+    );
+    if (activeLandscapeBtn) return true;
 
     return false;
   }
 
-  let printLock = false;
+  let isPrintingNow = false;
   function triggerAndroidPrint() {
-    if (printLock) return true;
+    if (isPrintingNow) return true;
     cleanTextNodes(document.body);
+
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
-      printLock = true;
-      setTimeout(() => { printLock = false; }, 2500);
+      isPrintingNow = true;
+      setTimeout(() => { isPrintingNow = false; }, 1200);
 
-      const isLandscape = detectSmartOrientation();
-
+      const isLandscape = detectAccurateOrientation();
       let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
       if (!dynamicPageStyle) {
         dynamicPageStyle = document.createElement('style');
         dynamicPageStyle.id = '_gb_dynamic_page';
         document.head.appendChild(dynamicPageStyle);
       }
+
       dynamicPageStyle.innerHTML = isLandscape
-        ? `@media print { @page { size: A4 landscape; margin: 2mm; } }`
-        : `@media print { @page { size: A4 portrait; margin: 2mm; } }`;
+        ? `@media print { @page { size: A4 landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; padding: 3mm !important; } }`
+        : `@media print { @page { size: A4 portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; padding: 3mm !important; } }`;
 
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         window.AndroidPro.printPage(isLandscape);
-      }, 120);
-
+      });
       return true;
     }
     return false;
@@ -192,9 +180,7 @@
 
   const origPrint = window.print.bind(window);
   window.print = function() {
-    if (!triggerAndroidPrint()) {
-      origPrint();
-    }
+    if (!triggerAndroidPrint()) origPrint();
   };
 
   const blobRegistry = new Map();
@@ -210,9 +196,7 @@
   const origCreateURL = URL.createObjectURL;
   URL.createObjectURL = function(blob) {
     const url = origCreateURL.apply(this, arguments);
-    if (blob instanceof Blob && blob.size > 0) {
-      blobRegistry.set(url, blob);
-    }
+    if (blob instanceof Blob && blob.size > 0) blobRegistry.set(url, blob);
     return url;
   };
 
@@ -220,10 +204,7 @@
   HTMLAnchorElement.prototype.click = function() {
     if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
       const fileName = this.download || ('GradeBook_' + Date.now() + '.xlsx');
-      if (this.href.startsWith('data:')) {
-        sendToAndroidSave(this.href, fileName);
-        return;
-      }
+      if (this.href.startsWith('data:')) { sendToAndroidSave(this.href, fileName); return; }
       const blob = blobRegistry.get(this.href);
       if (blob) {
         const reader = new FileReader();
