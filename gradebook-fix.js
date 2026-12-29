@@ -37,6 +37,18 @@
       [class*="PrintSheet"] * {
         visibility: visible !important;
       }
+      div:has(> .official-print-sheet),
+      div:has(> [class*="print-sheet"]),
+      div:has(> [class*="PrintSheet"]),
+      div:has(> div > .official-print-sheet) {
+        transform: none !important;
+        zoom: 1 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
       .official-print-sheet,
       [class*="print-sheet"],
       [class*="PrintSheet"] {
@@ -46,8 +58,7 @@
         width: 100% !important;
         max-width: 100% !important;
         min-width: 100% !important;
-        height: auto !important;
-        margin: 0 auto !important;
+        margin: 0 !important;
         padding: 3mm !important;
         box-sizing: border-box !important;
         box-shadow: none !important;
@@ -58,6 +69,11 @@
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
+      }
+      .official-print-sheet table,
+      [class*="print-sheet"] table,
+      [class*="PrintSheet"] table {
+        width: 100% !important;
       }
       .official-print-sheet:last-of-type,
       [class*="print-sheet"]:last-of-type,
@@ -122,28 +138,21 @@
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   function detectSmartOrientation() {
-    // 1. فحص وسوم التنسيق
     const hasLandscapeStyle = Array.from(document.querySelectorAll('style')).some(s =>
       /A4\s+landscape|size:\s*landscape/i.test(s.innerHTML)
     );
     if (hasLandscapeStyle) return true;
 
-    // 2. فحص الأبعاد الهندسية الفعلية لأول ورقة معاينة
     const sheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
     if (sheet) {
       if (/landscape/i.test(sheet.className)) return true;
-      const rect = sheet.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0 && rect.width > rect.height) {
-        return true;
-      }
-      const sw = sheet.scrollWidth || sheet.offsetWidth;
-      const sh = sheet.scrollHeight || sheet.offsetHeight;
-      if (sw > 0 && sh > 0 && sw > sh) {
+      const ow = sheet.offsetWidth || sheet.scrollWidth;
+      const oh = sheet.offsetHeight || sheet.scrollHeight;
+      if (ow > 0 && oh > 0 && ow > oh) {
         return true;
       }
     }
 
-    // 3. فحص كامل نص الصفحة (حتى لو كان شريط المعاينة مخفياً بالتمرير)
     const fullText = document.body.textContent || '';
     if (fullText.includes('A4 أفقي') || fullText.includes('سجل الدرجات الشامل')) {
       return true;
@@ -174,7 +183,7 @@
 
       setTimeout(() => {
         window.AndroidPro.printPage(isLandscape);
-      }, 100);
+      }, 120);
 
       return true;
     }
