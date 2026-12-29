@@ -2,7 +2,8 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
-  const coreCSS = `
+  const style = document.createElement('style');
+  style.innerHTML = `
     html, body, *, *::before, *::after {
       font-variant-numeric: lining-nums tabular-nums !important;
       font-feature-settings: "locl" 0 !important;
@@ -49,23 +50,16 @@
         max-width: 100% !important;
         min-width: 100% !important;
         margin: 0 !important;
-        padding: 2.5mm !important;
+        padding: 2mm !important;
         box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
         zoom: 1 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
-      }
-      .official-print-sheet table, [class*="print-sheet"] table, [class*="PrintSheet"] table {
-        width: 100% !important;
-        flex: 1 1 auto !important;
       }
       .official-print-sheet:last-of-type, [class*="print-sheet"]:last-of-type, [class*="PrintSheet"]:last-of-type {
         page-break-after: auto !important;
@@ -73,11 +67,7 @@
       }
     }
   `;
-
-  const style = document.createElement('style');
-  style.innerHTML = coreCSS;
   document.head.appendChild(style);
-
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -106,110 +96,58 @@
       root.childNodes.forEach(cleanTextNodes);
     }
   }
+
   new MutationObserver((mutations) => {
     for (const m of mutations) {
       if (m.type === 'characterData') cleanTextNodes(m.target);
-      else if (m.type === 'childList') {
-        m.addedNodes.forEach(node => {
-          cleanTextNodes(node);
-          if (node.tagName === 'IFRAME') {
-            node.addEventListener('load', () => {
-              try {
-                if (node.contentWindow) {
-                  node.contentWindow.print = function() {
-                    triggerAndroidPrint();
-                  };
-                }
-              } catch (e) {}
-            });
-          }
-        });
-      }
+      else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  function detectAccurateOrientation() {
-    const hasLandscapeStyle = Array.from(document.querySelectorAll('style')).some(s =>
-      /@page[^}]*size:\s*(?:A4\s+)?landscape/i.test(s.innerHTML)
-    );
-    if (hasLandscapeStyle) return true;
-
-    const hasPortraitStyle = Array.from(document.querySelectorAll('style')).some(s =>
-      /@page[^}]*size:\s*(?:A4\s+)?portrait/i.test(s.innerHTML)
-    );
-    if (hasPortraitStyle) return false;
-
-    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
-    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
-    if (activeSheet) {
-      if (/portrait/i.test(activeSheet.className)) return false;
-      if (/landscape/i.test(activeSheet.className)) return true;
-      const ow = activeSheet.offsetWidth || activeSheet.scrollWidth;
-      const oh = activeSheet.offsetHeight || activeSheet.scrollHeight;
-      if (ow > 0 && oh > 0) return ow > oh;
-    }
-
-    const buttons = Array.from(document.querySelectorAll('button'));
-    const activePortraitBtn = buttons.find(b =>
-      b.innerText && b.innerText.includes('عمودي') &&
-      (b.getAttribute('aria-pressed') === 'true' || /bg-(?:indigo|blue|emerald|slate-900|primary)|active|selected/i.test(b.className))
-    );
-    if (activePortraitBtn) return false;
-
-    const activeLandscapeBtn = buttons.find(b =>
-      b.innerText && b.innerText.includes('أفقي') &&
-      (b.getAttribute('aria-pressed') === 'true' || /bg-(?:indigo|blue|emerald|slate-900|primary)|active|selected/i.test(b.className))
-    );
-    if (activeLandscapeBtn) return true;
-
-    return false;
-  }
-
-  let isPrintingNow = false;
-  function triggerAndroidPrint() {
-    if (isPrintingNow) return true;
+  window.triggerSmartAndroidPrint = function(forceOrientation) {
     cleanTextNodes(document.body);
-
-    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
-      isPrintingNow = true;
-      setTimeout(() => { isPrintingNow = false; }, 1200);
-
-      const isLandscape = detectAccurateOrientation();
-      let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
-      if (!dynamicPageStyle) {
-        dynamicPageStyle = document.createElement('style');
-        dynamicPageStyle.id = '_gb_dynamic_page';
-        document.head.appendChild(dynamicPageStyle);
-      }
-
-      dynamicPageStyle.innerHTML = isLandscape
-        ? `@media print { @page { size: A4 landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; padding: 3mm !important; } }`
-        : `@media print { @page { size: A4 portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; padding: 3mm !important; } }`;
-
-      requestAnimationFrame(() => {
-        window.AndroidPro.printPage(isLandscape);
-      });
-      return true;
+    if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
+      window.print();
+      return;
     }
-    return false;
-  }
+
+    let isLandscape = false;
+    if (forceOrientation === 'landscape') isLandscape = true;
+    else if (forceOrientation === 'portrait') isLandscape = false;
+    else {
+      const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
+      const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
+      if (activeSheet) {
+        const ow = activeSheet.offsetWidth || activeSheet.scrollWidth;
+        const oh = activeSheet.offsetHeight || activeSheet.scrollHeight;
+        isLandscape = ow > oh;
+      }
+    }
+
+    let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
+    if (!dynamicPageStyle) {
+      dynamicPageStyle = document.createElement('style');
+      dynamicPageStyle.id = '_gb_dynamic_page';
+      document.head.appendChild(dynamicPageStyle);
+    }
+
+    dynamicPageStyle.innerHTML = isLandscape
+      ? `@media print { @page { size: A4 landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; } }`
+      : `@media print { @page { size: A4 portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; } }`;
+
+    requestAnimationFrame(() => {
+      window.AndroidPro.printPage(isLandscape);
+    });
+  };
 
   const origPrint = window.print.bind(window);
   window.print = function() {
-    if (!triggerAndroidPrint()) origPrint();
-  };
-
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest ? e.target.closest('button') : null;
-    if (btn && !isPrintingNow) {
-      const txt = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
-      if (txt === 'طباعة' || txt === 'طباعة السجل' || txt === 'طباعة الورقة' || txt === 'طباعة الكشف') {
-        setTimeout(() => {
-          triggerAndroidPrint();
-        }, 250);
-      }
+    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
+      window.triggerSmartAndroidPrint();
+    } else {
+      origPrint();
     }
-  }, true);
+  };
 
   const blobRegistry = new Map();
   let saveLock = false;
