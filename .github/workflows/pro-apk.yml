@@ -1,4 +1,4 @@
-name: Build Grade Book Master APK
+name: Build Grade Book Mobile Perfect APK
 
 on:
   push:
@@ -14,11 +14,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/cache@v4
-        with:
-          path: gradebook.keystore
-          key: permanent-gradebook-release-key-v4
 
       - name: Prepare Project
         run: |
@@ -36,8 +31,6 @@ jobs:
                   c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
-                      if any(k in f for k in ["Print", "print", "Sheet", "sheet"]):
-                          c = c.replace("window.innerWidth", "1280").replace("window.innerHeight", "1050")
                   open(f, "w", encoding="utf-8").write(c)
           '
 
@@ -61,7 +54,7 @@ jobs:
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
           h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=980, initial-scale=0.38, maximum-scale=5.0, user-scalable=yes\">")
+          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
           h = h.replace("</" + "body>", f"  <script src=\"./gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
@@ -79,7 +72,7 @@ jobs:
           p = "android/app/build.gradle"
           t = open(p, "r").read()
           t = re.sub(r"versionCode\s+\d+", "versionCode ${{ github.run_number }}", t)
-          t = re.sub(r"versionName\s+\"[^\"]+\"", "versionName \"4.0.${{ github.run_number }}\"", t)
+          t = re.sub(r"versionName\s+\"[^\"]+\"", "versionName \"5.0.${{ github.run_number }}\"", t)
           open(p, "w").write(t)
           '
           if [ -f "icon.png" ]; then
@@ -112,8 +105,16 @@ jobs:
           $BUILD_TOOLS/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
           $BUILD_TOOLS/apksigner sign --ks ../gradebook.keystore --ks-pass pass:123456 --key-pass pass:123456 --v1-signing-enabled true --v2-signing-enabled true --out ../GradeBook-v${{ github.run_number }}.apk app-aligned.apk
 
+      - name: Save Keystore Permanently
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f gradebook.keystore
+          git commit -m "Save signing key permanently" || true
+          git push || true
+
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.0.${{ github.run_number }}
-          name: Grade Book Release v4.0.${{ github.run_number }}
+          tag_name: v5.0.${{ github.run_number }}
+          name: Grade Book Release v5.0.${{ github.run_number }}
           files: GradeBook-v${{ github.run_number }}.apk
