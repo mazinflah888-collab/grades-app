@@ -171,10 +171,10 @@ public class MainActivity extends BridgeActivity {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
         int statusBgColor = Color.parseColor("#f8fafc");
-        int navPureWhite = Color.parseColor("#ffffff");
+        int navLightColor = Color.parseColor("#f1f3f5");
         window.getDecorView().setBackgroundColor(statusBgColor);
         window.setStatusBarColor(statusBgColor);
-        window.setNavigationBarColor(navPureWhite);
+        window.setNavigationBarColor(navLightColor);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.setNavigationBarDividerColor(Color.parseColor("#e2e8f0"));
