@@ -95,36 +95,25 @@
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   function isCurrentSheetLandscape() {
-    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
-    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
-    const sheetText = activeSheet ? (activeSheet.textContent || '') : '';
-    const pageText = document.body.textContent || '';
-
-    if (sheetText.includes('سجل الدرجات الشامل') || pageText.includes('سجل الدرجات الشامل')) {
-      return true;
-    }
-    if (activeSheet) {
-      const cls = activeSheet.className || '';
-      const st = activeSheet.getAttribute('style') || '';
-      if (/landscape|297mm/i.test(cls + ' ' + st)) return true;
-      if (/portrait|210mm/i.test(cls + ' ' + st)) return false;
-      const ow = activeSheet.scrollWidth || activeSheet.offsetWidth;
-      const oh = activeSheet.scrollHeight || activeSheet.offsetHeight;
-      if (ow > 0 && oh > 0) return ow > oh;
-    }
-    return false;
+    const activeSheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
+    if (!activeSheet) return false;
+    const cls = activeSheet.className || '';
+    const st = activeSheet.getAttribute('style') || '';
+    if (/landscape|297mm/i.test(cls + ' ' + st)) return true;
+    if (/portrait|210mm/i.test(cls + ' ' + st)) return false;
+    if ((activeSheet.textContent || '').includes('سجل الدرجات الشامل')) return true;
+    return (activeSheet.offsetWidth || 0) > (activeSheet.offsetHeight || 0);
   }
 
   let printBusy = false;
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     if (printBusy) return;
-    cleanTextNodes(document.body);
     if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
       origPrint();
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 3000);
+    setTimeout(() => { printBusy = false; }, 2000);
 
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
