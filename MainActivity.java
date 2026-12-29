@@ -2,6 +2,9 @@ package com.mazin.gradebook.pro;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -27,6 +30,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -37,12 +41,47 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+    private static final String CHANNEL_ID = "gradebook_alerts_channel";
     private byte[] pendingBytes;
     private ActivityResultLauncher<Intent> saveLauncher;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<Intent> fileChooserLauncher;
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID,
+                "تنبيهات سجل الدرجات",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("إشعارات الحصص والتذكيرات والتنبيهات المهمة");
+            channel.enableLights(true);
+            channel.enableVibration(true);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private void requestAppPermissions() {
+        List<String> perms = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            perms.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        if (!perms.isEmpty()) {
+            ActivityCompat.requestPermissions(this, perms.toArray(new String[0]), 205);
+        }
+    }
 
     private void applySystemBarStyle() {
         Window window = getWindow();
@@ -84,11 +123,12 @@ public class MainActivity extends BridgeActivity {
             );
         }
     }
-
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         applySystemBarStyle();
+        createNotificationChannel();
+        requestAppPermissions();
 
         View rootView = findViewById(android.R.id.content);
         if (rootView != null) {
@@ -98,6 +138,7 @@ public class MainActivity extends BridgeActivity {
                 return insets;
             });
         }
+
         saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
             if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
                 try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
@@ -115,10 +156,6 @@ public class MainActivity extends BridgeActivity {
             filePathCallback.onReceiveValue(r);
             filePathCallback = null;
         });
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.RECORD_AUDIO }, 202);
-        }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -177,6 +214,34 @@ public class MainActivity extends BridgeActivity {
         public AndroidProBridge(Context context, WebView webView) {
             this.context = context;
             this.webView = webView;
+        }
+
+        @JavascriptInterface
+        public void sendNotification(String title, String body) {
+            webView.post(() -> {
+                try {
+                    Intent intent = new Intent(context, MainActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    PendingIntent pendingIntent = PendingIntent.getActivity(
+                        context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+                    NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(context.getApplicationInfo().icon)
+                        .setContentTitle(title != null && !title.isEmpty() ? title : "Grade Book")
+                        .setContentText(body != null ? body : "")
+                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setDefaults(NotificationCompat.DEFAULT_ALL)
+                        .setAutoCancel(true)
+                        .setContentIntent(pendingIntent);
+
+                    NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null) {
+                        nm.notify((int) (System.currentTimeMillis() % 100000), builder.build());
+                    }
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
