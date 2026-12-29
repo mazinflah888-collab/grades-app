@@ -135,6 +135,18 @@
     }
   };
 
+  // فتح الطباعة فوراً عند لمس زر الطباعة دون انتظار مهلة التجهيز الداخلية
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    const txt = (btn.innerText || '').trim();
+    if (txt === 'طباعة' || txt === 'طباعة السجل' || txt === 'طباعة الورقة' || txt === 'طباعة الكشف') {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      window.triggerSmartAndroidPrint();
+    }
+  }, true);
+
   const blobRegistry = new Map();
   let saveLock = false;
 
