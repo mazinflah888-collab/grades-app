@@ -13,6 +13,9 @@
       unicode-bidi: isolate !important;
     }
     @media print {
+      @page {
+        margin: 0mm !important;
+      }
       html, body {
         width: 100% !important;
         height: auto !important;
@@ -43,25 +46,18 @@
         width: 100% !important;
         max-width: 100% !important;
         min-width: 100% !important;
-        margin: 0 !important;
+        height: auto !important;
+        margin: 0 auto !important;
+        padding: 3mm !important;
+        box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
         zoom: 1 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
-      }
-      .official-print-sheet table,
-      [class*="print-sheet"] table,
-      [class*="PrintSheet"] table {
-        width: 100% !important;
-        height: 100% !important;
-        flex: 1 1 auto !important;
       }
       .official-print-sheet:last-of-type,
       [class*="print-sheet"]:last-of-type,
@@ -125,6 +121,37 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  function detectSmartOrientation() {
+    // 1. فحص وسوم التنسيق
+    const hasLandscapeStyle = Array.from(document.querySelectorAll('style')).some(s =>
+      /A4\s+landscape|size:\s*landscape/i.test(s.innerHTML)
+    );
+    if (hasLandscapeStyle) return true;
+
+    // 2. فحص الأبعاد الهندسية الفعلية لأول ورقة معاينة
+    const sheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
+    if (sheet) {
+      if (/landscape/i.test(sheet.className)) return true;
+      const rect = sheet.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.width > rect.height) {
+        return true;
+      }
+      const sw = sheet.scrollWidth || sheet.offsetWidth;
+      const sh = sheet.scrollHeight || sheet.offsetHeight;
+      if (sw > 0 && sh > 0 && sw > sh) {
+        return true;
+      }
+    }
+
+    // 3. فحص كامل نص الصفحة (حتى لو كان شريط المعاينة مخفياً بالتمرير)
+    const fullText = document.body.textContent || '';
+    if (fullText.includes('A4 أفقي') || fullText.includes('سجل الدرجات الشامل')) {
+      return true;
+    }
+
+    return false;
+  }
+
   let printLock = false;
   function triggerAndroidPrint() {
     if (printLock) return true;
@@ -132,11 +159,8 @@
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       printLock = true;
       setTimeout(() => { printLock = false; }, 2500);
-      const hasLandscape = Array.from(document.querySelectorAll('style')).some(s =>
-        s.innerHTML.includes('A4 landscape') || s.innerHTML.includes('size: landscape')
-      );
-      const txt = document.body.innerText || '';
-      const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
+
+      const isLandscape = detectSmartOrientation();
 
       let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
       if (!dynamicPageStyle) {
@@ -144,32 +168,14 @@
         dynamicPageStyle.id = '_gb_dynamic_page';
         document.head.appendChild(dynamicPageStyle);
       }
-      // إجبار كل ورقة على ملء 100% من ارتفاع وعرض صفحة A4 في محرك الطباعة بدون أي فراغ سفلي
       dynamicPageStyle.innerHTML = isLandscape
-        ? `@media print { @page { size: A4 landscape; margin: 2mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { height: 205mm !important; min-height: 205mm !important; max-height: 205mm !important; padding: 3mm !important; box-sizing: border-box !important; } }`
-        : `@media print { @page { size: A4 portrait; margin: 2mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { height: 292mm !important; min-height: 292mm !important; max-height: 292mm !important; padding: 3mm !important; box-sizing: border-box !important; } }`;
+        ? `@media print { @page { size: A4 landscape; margin: 2mm; } }`
+        : `@media print { @page { size: A4 portrait; margin: 2mm; } }`;
 
-      const sheets = document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
-      const savedStyles = [];
-      sheets.forEach(s => {
-        savedStyles.push({ el: s, zoom: s.style.zoom, transform: s.style.transform, width: s.style.width });
-        s.style.zoom = '1';
-        s.style.transform = 'none';
-        s.style.width = '100%';
-      });
-
-      // مهلة 150ms لضمان تطبيق أبعاد الصفحة الجديدة قبل التقاطها للطباعة
       setTimeout(() => {
         window.AndroidPro.printPage(isLandscape);
-      }, 150);
+      }, 100);
 
-      setTimeout(() => {
-        savedStyles.forEach(item => {
-          item.el.style.zoom = item.zoom;
-          item.el.style.transform = item.transform;
-          item.el.style.width = item.width;
-        });
-      }, 1800);
       return true;
     }
     return false;
