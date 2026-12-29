@@ -94,64 +94,54 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  // البحث عن تقرير الدرجات الفردي (سواء كان ظاهراً أو مخفياً للطباعة داخل ملف الطالب)
-  function findIndividualStudentReport() {
-    const candidates = Array.from(document.querySelectorAll('div, section, article'));
+  function lockStudentReportIfPresent() {
+    let lockStyle = document.getElementById('_gb_student_lock');
+    if (lockStyle) lockStyle.remove();
+
+    const candidates = Array.from(document.querySelectorAll('div, section'));
+    let reportEl = null;
     for (let i = candidates.length - 1; i >= 0; i--) {
       const el = candidates[i];
       const txt = el.textContent || '';
       if (txt.includes('تقرير الدرجات الفردي') && txt.includes('أولاً: البيانات الأساسية') && el.innerHTML.length < 150000) {
-        return el;
+        reportEl = el;
+        break;
       }
     }
-    return null;
-  }
+    if (!reportEl) return false;
 
-  function printElementInIsolatedWebView(targetEl) {
-    if (!window.AndroidPro || typeof window.AndroidPro.printHtml !== 'function') return false;
-    let allStyles = '';
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
-      allStyles += el.outerHTML + '\n';
-    });
+    document.querySelectorAll('.gb-locked-report').forEach(el => el.classList.remove('gb-locked-report'));
+    reportEl.classList.add('gb-locked-report');
 
-    const clone = targetEl.cloneNode(true);
-    clone.querySelectorAll('button, .no-print').forEach(b => b.remove());
-    clone.style.display = 'block';
-    clone.style.visibility = 'visible';
-    clone.style.opacity = '1';
-    clone.style.position = 'static';
-    clone.style.transform = 'none';
-    clone.style.zoom = '1';
-    clone.style.width = '100%';
-    clone.style.maxWidth = '100%';
-    clone.style.margin = '0';
-
-    const docHtml = `<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-<meta charset="UTF-8">
-${allStyles}
-<style>
-  @page { size: A4 portrait; margin: 5mm; }
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    width: 100% !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  * { visibility: visible !important; }
-</style>
-</head>
-<body>${clone.outerHTML}</body>
-</html>`;
-
-    window.AndroidPro.printHtml(docHtml, false);
+    lockStyle = document.createElement('style');
+    lockStyle.id = '_gb_student_lock';
+    lockStyle.innerHTML = `
+      @media print {
+        body * { visibility: hidden !important; }
+        .gb-locked-report, .gb-locked-report * {
+          visibility: visible !important;
+        }
+        .gb-locked-report {
+          display: block !important;
+          position: fixed !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          background: #ffffff !important;
+          margin: 0 !important;
+          padding: 4mm !important;
+          box-sizing: border-box !important;
+          z-index: 999999 !important;
+        }
+      }
+    `;
+    document.head.appendChild(lockStyle);
     return true;
   }
 
   function isCurrentSheetLandscape() {
+    if (document.getElementById('_gb_student_lock')) return false;
     const activeSheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
     if (!activeSheet) return false;
     const cls = activeSheet.className || '';
@@ -165,29 +155,17 @@ ${allStyles}
   let printBusy = false;
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     if (printBusy) return;
-    if (!window.AndroidPro) {
-      origPrint();
-      return;
-    }
-
-    // إذا كنا داخل ملف الطالب الأكاديمي، اطبع تقرير الدرجات الفردي في صفحة معزولة لا تختفي أبداً عند الحفظ
-    const studentReport = findIndividualStudentReport();
-    if (studentReport && printElementInIsolatedWebView(studentReport)) {
-      printBusy = true;
-      setTimeout(() => { printBusy = false; }, 1200);
-      return;
-    }
-
-    if (typeof window.AndroidPro.printPage !== 'function') {
+    if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
       origPrint();
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 1200);
+    setTimeout(() => { printBusy = false; }, 2500);
 
+    const isStudentReport = lockStudentReportIfPresent();
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
-      : isCurrentSheetLandscape();
+      : (isStudentReport ? false : isCurrentSheetLandscape());
 
     pageOrientationStyle.innerHTML = isLandscape
       ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
@@ -198,14 +176,13 @@ ${allStyles}
 
   const origPrint = window.print.bind(window);
   window.print = function() {
-    if (window.AndroidPro) {
+    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.triggerSmartAndroidPrint();
     } else {
       origPrint();
     }
   };
 
-  // التقاط زر الطباعة في الشيت فوراً
   document.addEventListener('click', function(e) {
     const btn = e.target.closest ? e.target.closest('button') : null;
     if (!btn) return;
@@ -215,6 +192,8 @@ ${allStyles}
     if (!modal && txt === 'طباعة') {
       e.stopImmediatePropagation();
       e.preventDefault();
+      const oldLock = document.getElementById('_gb_student_lock');
+      if (oldLock) oldLock.remove();
       window.triggerSmartAndroidPrint();
     }
   }, true);
