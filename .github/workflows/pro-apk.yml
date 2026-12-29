@@ -1,4 +1,4 @@
-name: Build Grade Book Native Feel APK
+name: Build Grade Book Exact Preview APK
 
 on:
   push:
@@ -101,7 +101,7 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
           t = t.replace("<application", perms, 1)
           rec = "    <receiver android:name=\".MainActivity$SmartReminderReceiver\" android:exported=\"false\" />\n    </" + "application>"
           t = t.replace("</" + "application>", rec, 1)
