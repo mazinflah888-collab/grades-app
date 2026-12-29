@@ -75,7 +75,6 @@
     }
   `;
   document.head.appendChild(style);
-
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -142,7 +141,7 @@
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 1200);
+    setTimeout(() => { printBusy = false; }, 3500);
 
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
@@ -163,16 +162,6 @@
       origPrint();
     }
   };
-
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest ? e.target.closest('button') : null;
-    if (btn && !printBusy) {
-      const txt = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
-      if (txt === 'طباعة' || txt === 'طباعة السجل' || txt === 'طباعة الورقة' || txt === 'طباعة الكشف') {
-        setTimeout(() => { window.triggerSmartAndroidPrint(); }, 100);
-      }
-    }
-  }, true);
 
   const blobRegistry = new Map();
   let saveLock = false;
