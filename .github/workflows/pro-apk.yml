@@ -1,4 +1,4 @@
-name: Build Grade Book Perfect Nav & Print APK
+name: Build Grade Book Final Pro APK
 
 on:
   push:
@@ -22,17 +22,6 @@ jobs:
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
           rm -rf tmp_dir .aistudio .data public/assets/aistudio public/sw.js .github/workflows/build-android-apk.yml
-          python3 -c '
-          import glob, re
-          for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js"]:
-              for f in glob.glob(ext, recursive=True):
-                  if "node_modules" in f: continue
-                  c = open(f, "rb").read().decode("utf-8", errors="ignore")
-                  c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
-                  if f.endswith(".tsx") or f.endswith(".ts"):
-                      c = c.replace("isNativePlatform()", "false")
-                  open(f, "w", encoding="utf-8").write(c)
-          '
 
       - uses: actions/setup-node@v4
         with:
@@ -43,32 +32,24 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Web & Bundle Fonts
+      - name: Install Dependencies & Build Web
         run: |
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6 @capacitor/local-notifications@6 @capacitor/haptics@6 @capacitor/share@6 @capacitor/filesystem@6
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
-          cp -f gradebook-fix.js public/gradebook-fix.js
-          python3 -c '
-          import os, base64, re
-          css = ""
-          for w in ["400", "500", "600", "700"]:
-              for sub in ["arabic", "latin"]:
-                  p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-{sub}-{w}-normal.woff2"
-                  if os.path.exists(p_i):
-                      b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
-                      css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal}}\n"
-          css += "html,body,*,*:before,*:after{font-family:\"IBM Plex Sans Arabic\",sans-serif!important;font-variant-numeric:lining-nums!important}\n"
-          open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
+          if [ -f "gradebook-fix.js" ]; then
+            cp -f gradebook-fix.js public/gradebook-fix.js
+            python3 -c '
+          import os, re
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
           h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
           h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
-          h = h.replace("</" + "head>", f"  <link rel=\"stylesheet\" href=\"./exact-fonts.css?v={v}\">\n</" + "head>")
           h = h.replace("</" + "body>", f"  <script src=\"./gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
+          fi
           npx vite build --base=./
 
       - name: Build & Sign APK
@@ -84,7 +65,7 @@ jobs:
           p = "android/app/build.gradle"
           t = open(p, "r").read()
           t = re.sub(r"versionCode\s+\d+", "versionCode ${{ github.run_number }}", t)
-          t = re.sub(r"versionName\s+\"[^\"]+\"", "versionName \"5.0.${{ github.run_number }}\"", t)
+          t = re.sub(r"versionName\s+\"[^\"]+\"", "versionName \"6.0.${{ github.run_number }}\"", t)
           open(p, "w").write(t)
           '
           if [ -f "icon.png" ]; then
@@ -107,7 +88,7 @@ jobs:
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application android:hardwareAccelerated=\"true\""
           t = t.replace("<application", perms, 1)
           rec = "    <receiver android:name=\".MainActivity$SmartReminderReceiver\" android:exported=\"false\" />\n    </" + "application>"
           t = t.replace("</" + "application>", rec, 1)
@@ -136,6 +117,6 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0.${{ github.run_number }}
-          name: Grade Book Release v5.0.${{ github.run_number }}
+          tag_name: v6.0.${{ github.run_number }}
+          name: Grade Book Release v6.0.${{ github.run_number }}
           files: GradeBook-v${{ github.run_number }}.apk
