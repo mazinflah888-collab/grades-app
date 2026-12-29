@@ -32,9 +32,8 @@ jobs:
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
                       c = c.replace("navigator.share", "undefined")
-                      if "enterprisePrintEngine" in f:
+                      if "enterprisePrintEngine" in f or "OfficialPrintSheet" in f:
                           c = re.sub(r"window\.print\(\)", "((window as any).triggerSmartAndroidPrint ? (window as any).triggerSmartAndroidPrint() : window.print())", c)
-                      if "OfficialPrintSheet" in f:
                           c = re.sub(r"setExportSuccess\(\s*true\s*\)", "setExportSuccess(false)", c)
                           c = re.sub(r"setPrintSuccess\(\s*true\s*\)", "setPrintSuccess(false)", c)
                           c = re.sub(r"setIsPrinting\(\s*true\s*\)", "setIsPrinting(false)", c)
