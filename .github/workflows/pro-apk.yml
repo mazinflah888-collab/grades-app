@@ -1,4 +1,4 @@
-name: Build Grade Book Complete APK
+name: Build Grade Book Master APK
 
 on:
   push:
@@ -18,11 +18,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: gradebook.keystore
-          key: permanent-gradebook-release-key-v3
+          key: permanent-gradebook-release-key-v4
 
       - name: Prepare Project
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name '*.keystore' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
@@ -57,9 +57,11 @@ jobs:
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
-          import os
+          import os, re
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
+          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=980, initial-scale=0.38, maximum-scale=5.0, user-scalable=yes\">")
           h = h.replace("</" + "body>", f"  <script src=\"./gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
@@ -72,8 +74,14 @@ jobs:
           sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/g' android/variables.gradle
           sed -i 's/targetSdkVersion = 34/targetSdkVersion = 34/g' android/variables.gradle
           echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
-          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/g" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/g" android/app/build.gradle
+          python3 -c '
+          import re
+          p = "android/app/build.gradle"
+          t = open(p, "r").read()
+          t = re.sub(r"versionCode\s+\d+", "versionCode ${{ github.run_number }}", t)
+          t = re.sub(r"versionName\s+\"[^\"]+\"", "versionName \"4.0.${{ github.run_number }}\"", t)
+          open(p, "w").write(t)
+          '
           if [ -f "icon.png" ]; then
             mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png
             npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
@@ -106,6 +114,6 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.${{ github.run_number }}
-          name: Grade Book Release v3.0.${{ github.run_number }}
+          tag_name: v4.0.${{ github.run_number }}
+          name: Grade Book Release v4.0.${{ github.run_number }}
           files: GradeBook-v${{ github.run_number }}.apk
