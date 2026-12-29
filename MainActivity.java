@@ -16,6 +16,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -47,15 +48,20 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, true);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
         int bgColor = Color.parseColor("#f8fafc");
-        int navColor = Color.parseColor("#eef2f6");
+        int navColor = Color.parseColor("#e2e8f0");
         window.getDecorView().setBackgroundColor(bgColor);
         window.setStatusBarColor(bgColor);
         window.setNavigationBarColor(navColor);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.setNavigationBarDividerColor(Color.parseColor("#cbd5e1"));
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setNavigationBarContrastEnforced(true);
+            window.setNavigationBarContrastEnforced(false);
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
