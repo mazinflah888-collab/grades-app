@@ -17,9 +17,6 @@
       direction: ltr !important;
       unicode-bidi: isolate !important;
     }
-    #gb-clean-print-root {
-      display: none;
-    }
     @media print {
       html, body {
         width: 100% !important;
@@ -30,16 +27,6 @@
         overflow: visible !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
-      }
-      body.gb-isolate-print > *:not(#gb-clean-print-root) {
-        display: none !important;
-      }
-      body.gb-isolate-print > #gb-clean-print-root {
-        display: block !important;
-        width: 100% !important;
-        background: #ffffff !important;
-        padding: 4mm !important;
-        box-sizing: border-box !important;
       }
       div:has(> .official-print-sheet),
       div:has(> [class*="print-sheet"]),
@@ -107,32 +94,64 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  function getTopVisibleModal() {
-    const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .fixed.inset-0'));
-    return dialogs.reverse().find(d => d.offsetParent !== null && (d.innerText || '').trim().length > 40) || null;
+  // البحث عن تقرير الدرجات الفردي (سواء كان ظاهراً أو مخفياً للطباعة داخل ملف الطالب)
+  function findIndividualStudentReport() {
+    const candidates = Array.from(document.querySelectorAll('div, section, article'));
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const el = candidates[i];
+      const txt = el.textContent || '';
+      if (txt.includes('تقرير الدرجات الفردي') && txt.includes('أولاً: البيانات الأساسية') && el.innerHTML.length < 150000) {
+        return el;
+      }
+    }
+    return null;
   }
 
-  function buildCleanModalClone(modalEl) {
-    let root = document.getElementById('gb-clean-print-root');
-    if (root) root.remove();
+  function printElementInIsolatedWebView(targetEl) {
+    if (!window.AndroidPro || typeof window.AndroidPro.printHtml !== 'function') return false;
+    let allStyles = '';
+    document.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+      allStyles += el.outerHTML + '\n';
+    });
 
-    const target = modalEl.querySelector('.official-print-sheet, [class*="print"], [id*="report"], [class*="report"], .overflow-y-auto') || modalEl;
-    root = document.createElement('div');
-    root.id = 'gb-clean-print-root';
-    const clone = target.cloneNode(true);
+    const clone = targetEl.cloneNode(true);
     clone.querySelectorAll('button, .no-print').forEach(b => b.remove());
+    clone.style.display = 'block';
+    clone.style.visibility = 'visible';
+    clone.style.opacity = '1';
+    clone.style.position = 'static';
     clone.style.transform = 'none';
     clone.style.zoom = '1';
-    clone.style.maxHeight = 'none';
-    clone.style.height = 'auto';
-    clone.style.overflow = 'visible';
-    root.appendChild(clone);
-    document.body.appendChild(root);
-    document.body.classList.add('gb-isolate-print');
+    clone.style.width = '100%';
+    clone.style.maxWidth = '100%';
+    clone.style.margin = '0';
+
+    const docHtml = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+${allStyles}
+<style>
+  @page { size: A4 portrait; margin: 5mm; }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  * { visibility: visible !important; }
+</style>
+</head>
+<body>${clone.outerHTML}</body>
+</html>`;
+
+    window.AndroidPro.printHtml(docHtml, false);
+    return true;
   }
 
   function isCurrentSheetLandscape() {
-    if (document.body.classList.contains('gb-isolate-print')) return false;
     const activeSheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
     if (!activeSheet) return false;
     const cls = activeSheet.className || '';
@@ -146,23 +165,29 @@
   let printBusy = false;
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     if (printBusy) return;
-    if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
+    if (!window.AndroidPro) {
+      origPrint();
+      return;
+    }
+
+    // إذا كنا داخل ملف الطالب الأكاديمي، اطبع تقرير الدرجات الفردي في صفحة معزولة لا تختفي أبداً عند الحفظ
+    const studentReport = findIndividualStudentReport();
+    if (studentReport && printElementInIsolatedWebView(studentReport)) {
+      printBusy = true;
+      setTimeout(() => { printBusy = false; }, 1200);
+      return;
+    }
+
+    if (typeof window.AndroidPro.printPage !== 'function') {
       origPrint();
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 1500);
-
-    const modal = getTopVisibleModal();
-    if (modal) {
-      buildCleanModalClone(modal);
-    } else if (!document.body.classList.contains('gb-isolate-print')) {
-      document.body.classList.remove('gb-isolate-print');
-    }
+    setTimeout(() => { printBusy = false; }, 1200);
 
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
-      : (document.body.classList.contains('gb-isolate-print') ? false : isCurrentSheetLandscape());
+      : isCurrentSheetLandscape();
 
     pageOrientationStyle.innerHTML = isLandscape
       ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
@@ -173,38 +198,24 @@
 
   const origPrint = window.print.bind(window);
   window.print = function() {
-    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
+    if (window.AndroidPro) {
       window.triggerSmartAndroidPrint();
     } else {
       origPrint();
     }
   };
 
-  // التقاط أزرار الطباعة والحفظ داخل ملف الطالب الأكاديمي ومنع إعادة تحميل المعاينة أو إغلاق النافذة
+  // التقاط زر الطباعة في الشيت فوراً
   document.addEventListener('click', function(e) {
     const btn = e.target.closest ? e.target.closest('button') : null;
     if (!btn) return;
     const txt = (btn.innerText || '').replace(/\s+/g, ' ').trim();
     const modal = btn.closest('[role="dialog"], .fixed.inset-0');
 
-    if (modal && (txt.includes('طباعة') || txt.includes('PDF') || txt === 'حفظ' || txt.includes('حفظ التقرير') || txt.includes('تصدير'))) {
+    if (!modal && txt === 'طباعة') {
       e.stopImmediatePropagation();
       e.preventDefault();
-      buildCleanModalClone(modal);
-      window.triggerSmartAndroidPrint('portrait');
-      return;
-    }
-
-    if (!modal && txt.includes('طباعة')) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      document.body.classList.remove('gb-isolate-print');
       window.triggerSmartAndroidPrint();
-      return;
-    }
-
-    if (!txt.includes('طباعة') && !txt.includes('PDF') && txt !== 'حفظ') {
-      document.body.classList.remove('gb-isolate-print');
     }
   }, true);
 
