@@ -2,6 +2,11 @@
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
   const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
+  const pageOrientationStyle = document.createElement('style');
+  pageOrientationStyle.id = '_gb_page_orientation';
+  pageOrientationStyle.innerHTML = `@media print { @page { size: A4 portrait; margin: 0mm; } }`;
+  document.head.insertBefore(pageOrientationStyle, document.head.firstChild);
+
   const style = document.createElement('style');
   style.innerHTML = `
     html, body, *, *::before, *::after {
@@ -13,7 +18,6 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      @page { margin: 0mm !important; }
       html, body {
         width: 100% !important;
         height: auto !important;
@@ -75,6 +79,7 @@
     }
   `;
   document.head.appendChild(style);
+
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -111,6 +116,27 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  function isCurrentSheetLandscape() {
+    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
+    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
+    const sheetText = activeSheet ? (activeSheet.textContent || '') : '';
+    const pageText = document.body.textContent || '';
+
+    if (sheetText.includes('سجل الدرجات الشامل') || pageText.includes('سجل الدرجات الشامل')) {
+      return true;
+    }
+    if (activeSheet) {
+      const cls = activeSheet.className || '';
+      const st = activeSheet.getAttribute('style') || '';
+      if (/landscape|297mm/i.test(cls + ' ' + st)) return true;
+      if (/portrait|210mm/i.test(cls + ' ' + st)) return false;
+      const ow = activeSheet.scrollWidth || activeSheet.offsetWidth;
+      const oh = activeSheet.scrollHeight || activeSheet.offsetHeight;
+      if (ow > 0 && oh > 0) return ow > oh;
+    }
+    return false;
+  }
+
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     cleanTextNodes(document.body);
     if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
@@ -118,47 +144,17 @@
       return;
     }
 
-    let isLandscape = false;
-    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
-    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
-    const sheetText = activeSheet ? (activeSheet.textContent || '') : '';
-    const inlineStyle = activeSheet ? (activeSheet.getAttribute('style') || '') : '';
+    const isLandscape = forceOrientation === 'landscape' ? true
+      : forceOrientation === 'portrait' ? false
+      : isCurrentSheetLandscape();
 
-    if (forceOrientation === 'landscape') {
-      isLandscape = true;
-    } else if (forceOrientation === 'portrait') {
-      isLandscape = false;
-    } else if (
-      sheetText.includes('سجل الدرجات الشامل') ||
-      inlineStyle.includes('297mm') ||
-      (activeSheet && /landscape/i.test(activeSheet.className))
-    ) {
-      isLandscape = true;
-    } else if (
-      inlineStyle.includes('210mm') ||
-      (activeSheet && /portrait/i.test(activeSheet.className))
-    ) {
-      isLandscape = false;
-    } else if (activeSheet) {
-      const ow = activeSheet.scrollWidth || activeSheet.offsetWidth;
-      const oh = activeSheet.scrollHeight || activeSheet.offsetHeight;
-      isLandscape = ow > oh;
-    }
+    pageOrientationStyle.innerHTML = isLandscape
+      ? `@media print { @page { size: landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; } }`
+      : `@media print { @page { size: portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; } }`;
 
-    let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
-    if (!dynamicPageStyle) {
-      dynamicPageStyle = document.createElement('style');
-      dynamicPageStyle.id = '_gb_dynamic_page';
-      document.head.appendChild(dynamicPageStyle);
-    }
-
-    dynamicPageStyle.innerHTML = isLandscape
-      ? `@media print { @page { size: A4 landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; } }`
-      : `@media print { @page { size: A4 portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; } }`;
-
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       window.AndroidPro.printPage(isLandscape);
-    });
+    }, 180);
   };
 
   const origPrint = window.print.bind(window);
