@@ -13,9 +13,6 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      @page {
-        margin: 4mm !important;
-      }
       html, body {
         width: 100% !important;
         height: auto !important;
@@ -46,8 +43,7 @@
         width: 100% !important;
         max-width: 100% !important;
         min-width: 100% !important;
-        margin: 0 auto !important;
-        padding: 4mm !important;
+        margin: 0 !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
@@ -131,6 +127,17 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
+
+      // حقن أبعاد صفحة A4 الدقيقة حسب الاتجاه لمطابقة معاينة التطبيق 100%
+      let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
+      if (!dynamicPageStyle) {
+        dynamicPageStyle = document.createElement('style');
+        dynamicPageStyle.id = '_gb_dynamic_page';
+        document.head.appendChild(dynamicPageStyle);
+      }
+      dynamicPageStyle.innerHTML = isLandscape
+        ? `@media print { @page { size: 297mm 210mm; margin: 3mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { height: 204mm !important; padding: 3mm !important; box-sizing: border-box !important; } }`
+        : `@media print { @page { size: 210mm 297mm; margin: 3mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { height: 291mm !important; padding: 3mm !important; box-sizing: border-box !important; } }`;
 
       const sheets = document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
       const savedStyles = [];
