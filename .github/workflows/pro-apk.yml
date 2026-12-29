@@ -41,6 +41,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Build Web & Bundle Fonts
         run: |
@@ -77,6 +78,7 @@ jobs:
           sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/g' android/variables.gradle
           sed -i 's/targetSdkVersion = 34/targetSdkVersion = 34/g' android/variables.gradle
           echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
+          echo "org.gradle.workers.max=2" >> android/gradle.properties
           python3 -c '
           import re
           p = "android/app/build.gradle"
@@ -107,7 +109,7 @@ jobs:
           sed -i "1s|.*|$PKG|" MainActivity.java
           cp -f MainActivity.java "$TARGET_JAVA"
           chmod +x android/gradlew
-          cd android && ./gradlew assembleRelease
+          cd android && ./gradlew assembleRelease --no-daemon
           BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
           if [ ! -f ../gradebook.keystore ]; then
             keytool -genkeypair -v -keystore ../gradebook.keystore -alias gradebook -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=GradeBook, OU=Edu, O=School, L=Ramadi, S=Anbar, C=IQ"
