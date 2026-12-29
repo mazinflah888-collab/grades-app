@@ -13,7 +13,11 @@
       unicode-bidi: isolate !important;
     }
     @media print {
-      body {
+      html, body {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -21,7 +25,6 @@
   `;
   document.head.appendChild(style);
 
-  // تحويل الأرقام العربية إلى إنجليزية في النصوص فقط دون كسر حقول React
   function cleanTextNodes(root) {
     if (!root) return;
     if (root.nodeType === 3) {
@@ -42,9 +45,8 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  // ربط الطباعة مع نظام الأندرويد بعد تجهيز الورقة
-  const origPrint = window.print.bind(window);
-  window.print = function() {
+  // 1. تفعيل زر الطباعة وربطه بنظام الأندرويد مباشرة
+  function triggerAndroidPrint() {
     cleanTextNodes(document.body);
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       const hasLandscape = Array.from(document.querySelectorAll('style')).some(s =>
@@ -52,36 +54,74 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
-      setTimeout(() => {
-        window.AndroidPro.printPage(isLandscape);
-      }, 300);
-    } else {
+      window.AndroidPro.printPage(isLandscape);
+      return true;
+    }
+    return false;
+  }
+
+  const origPrint = window.print.bind(window);
+  window.print = function() {
+    if (!triggerAndroidPrint()) {
       origPrint();
     }
   };
 
-  // تمرير ملفات Excel و PDF للأندرويد عند تحميلها
-  let lastSavedUrl = '';
+  // التقاط النقر المباشر على أزرار الطباعة في حال استخدم التطبيق استدعاءً داخلياً
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest ? e.target.closest('button') : null;
+    if (btn) {
+      const label = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
+      if (label === 'طباعة' || label === 'طباعة السجل' || label === 'طباعة الورقة' || label === 'Print') {
+        setTimeout(() => {
+          triggerAndroidPrint();
+        }, 350);
+      }
+    }
+  }, true);
+
+  // 2. تفعيل نافذة الحفظ الرسمية للإكسل والملفات بدلاً من المشاركة
+  const blobRegistry = new Map();
+  let saveLock = false;
+
+  function sendToAndroidSave(dataUrl, fileName) {
+    if (saveLock || !window.AndroidPro || typeof window.AndroidPro.saveFile !== 'function') return;
+    saveLock = true;
+    setTimeout(() => { saveLock = false; }, 1500);
+    window.AndroidPro.saveFile(dataUrl, fileName);
+  }
+
   const origCreateURL = URL.createObjectURL;
   URL.createObjectURL = function(blob) {
     const url = origCreateURL.apply(this, arguments);
-    if (blob instanceof Blob && blob.size > 0 && window.AndroidPro && typeof window.AndroidPro.saveFile === 'function') {
-      const t = (blob.type || '').toLowerCase();
-      let ext = '';
-      if (t.includes('spreadsheet') || t.includes('excel') || t.includes('openxml')) ext = '.xlsx';
-      else if (t.includes('pdf')) ext = '.pdf';
-      else if (t.includes('json')) ext = '.json';
-      else if (t.includes('csv')) ext = '.csv';
-      
-      if (ext && lastSavedUrl !== url) {
-        lastSavedUrl = url;
-        const r = new FileReader();
-        r.onloadend = () => {
-          window.AndroidPro.saveFile(r.result, 'GradeBook_' + Date.now() + ext);
-        };
-        r.readAsDataURL(blob);
-      }
+    if (blob instanceof Blob && blob.size > 0) {
+      blobRegistry.set(url, blob);
     }
     return url;
+  };
+
+  const origAnchorClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function() {
+    if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
+      const fileName = this.download || ('GradeBook_' + Date.now() + '.xlsx');
+      if (this.href.startsWith('data:')) {
+        sendToAndroidSave(this.href, fileName);
+        return;
+      }
+      const blob = blobRegistry.get(this.href);
+      if (blob) {
+        const reader = new FileReader();
+        reader.onloadend = () => sendToAndroidSave(reader.result, fileName);
+        reader.readAsDataURL(blob);
+        return;
+      }
+      fetch(this.href).then(r => r.blob()).then(b => {
+        const reader = new FileReader();
+        reader.onloadend = () => sendToAndroidSave(reader.result, fileName);
+        reader.readAsDataURL(b);
+      });
+      return;
+    }
+    return origAnchorClick.apply(this, arguments);
   };
 })();
