@@ -12,6 +12,16 @@
       direction: ltr !important;
       unicode-bidi: isolate !important;
     }
+    .official-print-sheet table td,
+    .official-print-sheet table th,
+    [class*="print-sheet"] table td,
+    [class*="print-sheet"] table th,
+    [class*="PrintSheet"] table td,
+    [class*="PrintSheet"] table th {
+      line-height: 1.15 !important;
+      padding-top: 2px !important;
+      padding-bottom: 2px !important;
+    }
     @media print {
       html, body {
         width: 100% !important;
@@ -51,7 +61,6 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  // منع تكرار الطباعة مرتين باستخدام قفل زمني (printLock)
   let printLock = false;
   function triggerAndroidPrint() {
     if (printLock) return true;
@@ -77,7 +86,6 @@
     }
   };
 
-  // حفظ ملفات Excel و PDF مباشرة
   const blobRegistry = new Map();
   let saveLock = false;
 
