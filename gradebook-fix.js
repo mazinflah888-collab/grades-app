@@ -14,7 +14,7 @@
     }
     @media print {
       @page {
-        margin: 4mm !important;
+        margin: 0mm !important;
       }
       html, body {
         width: 100% !important;
@@ -46,8 +46,13 @@
         width: 100% !important;
         max-width: 100% !important;
         min-width: 100% !important;
-        margin: 0 auto !important;
-        padding: 4mm !important;
+        min-height: 98vh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        margin: 0 !important;
+        padding: 5mm !important;
+        box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
@@ -56,6 +61,12 @@
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
+      }
+      .official-print-sheet table,
+      [class*="print-sheet"] table,
+      [class*="PrintSheet"] table {
+        width: 100% !important;
+        flex-grow: 1 !important;
       }
       .official-print-sheet:last-of-type,
       [class*="print-sheet"]:last-of-type,
@@ -67,7 +78,7 @@
   `;
   document.head.appendChild(style);
 
-  // ربط إشعارات الويب مع نظام إشعارات أندرويد الأصلي
+  // ربط الإشعارات الذكية مع نظام الأندرويد (مع منع الإزعاج والتكرار)
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -84,20 +95,6 @@
       return Promise.resolve('granted');
     };
     window.Notification = NativeNotification;
-
-    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-      navigator.serviceWorker.ready.then(reg => {
-        if (reg && reg.showNotification) {
-          reg.showNotification = function(title, options) {
-            const body = (options && options.body) ? options.body : '';
-            if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
-              window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
-            }
-            return Promise.resolve();
-          };
-        }
-      }).catch(() => {});
-    }
   }
 
   function cleanTextNodes(root) {
