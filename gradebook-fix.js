@@ -4,7 +4,7 @@
 
   const pageOrientationStyle = document.createElement('style');
   pageOrientationStyle.id = '_gb_page_orientation';
-  pageOrientationStyle.innerHTML = `@media print { @page { size: A4 portrait; margin: 0mm; } }`;
+  pageOrientationStyle.innerHTML = `@media print { @page { size: A4 portrait; margin: 4mm; } }`;
   document.head.insertBefore(pageOrientationStyle, document.head.firstChild);
 
   const style = document.createElement('style');
@@ -24,7 +24,6 @@
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
-        overflow: visible !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -44,7 +43,6 @@
         max-width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
-        overflow: visible !important;
       }
       .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
         position: relative !important;
@@ -52,17 +50,15 @@
         top: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        min-width: 100% !important;
-        margin: 0 !important;
-        padding: 2mm !important;
+        height: auto !important;
+        margin: 0 auto !important;
+        padding: 0 !important;
         box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         transform: none !important;
         zoom: 1 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
+        overflow: hidden !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: always !important;
@@ -70,7 +66,8 @@
       }
       .official-print-sheet table, [class*="print-sheet"] table, [class*="PrintSheet"] table {
         width: 100% !important;
-        flex: 1 1 auto !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
       }
       .official-print-sheet:last-of-type, [class*="print-sheet"]:last-of-type, [class*="PrintSheet"]:last-of-type {
         page-break-after: auto !important;
@@ -79,7 +76,6 @@
     }
   `;
   document.head.appendChild(style);
-
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -149,8 +145,8 @@
       : isCurrentSheetLandscape();
 
     pageOrientationStyle.innerHTML = isLandscape
-      ? `@media print { @page { size: landscape; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 297mm !important; min-height: 208mm !important; } }`
-      : `@media print { @page { size: portrait; margin: 0mm; } .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] { width: 210mm !important; min-height: 295mm !important; } }`;
+      ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
+      : `@media print { @page { size: A4 portrait; margin: 4mm; } }`;
 
     setTimeout(() => {
       window.AndroidPro.printPage(isLandscape);
