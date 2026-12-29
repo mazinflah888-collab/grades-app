@@ -15,8 +15,6 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -56,16 +54,6 @@ public class MainActivity extends BridgeActivity {
     private ActivityResultLauncher<Intent> saveLauncher;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<Intent> fileChooserLauncher;
-    private final Handler navLockHandler = new Handler(Looper.getMainLooper());
-    private final Runnable navLockRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (!isFinishing() && !isDestroyed()) {
-                applySystemBarStyle();
-                navLockHandler.postDelayed(this, 1000);
-            }
-        }
-    };
 
     public static class SmartReminderReceiver extends BroadcastReceiver {
         @Override
@@ -217,7 +205,6 @@ public class MainActivity extends BridgeActivity {
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
                 v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-                applySystemBarStyle();
                 return insets;
             });
         }
@@ -253,31 +240,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        applySystemBarStyle();
-        navLockHandler.removeCallbacks(navLockRunnable);
-        navLockHandler.postDelayed(navLockRunnable, 300);
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        navLockHandler.removeCallbacks(navLockRunnable);
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
-            applySystemBarStyle();
-        }
-    }
-
-    @Override
     public void onStart() {
         super.onStart();
-        applySystemBarStyle();
         if (getBridge() == null || getBridge().getWebView() == null) return;
         WebView w = getBridge().getWebView();
         w.setBackgroundColor(Color.parseColor("#f8fafc"));
@@ -305,33 +269,33 @@ public class MainActivity extends BridgeActivity {
     }
 
     public class AndroidProBridge {
-        private final Context context;
+        private final Activity activity;
         private final WebView webView;
 
-        public AndroidProBridge(Context context, WebView webView) {
-            this.context = context;
+        public AndroidProBridge(Activity activity, WebView webView) {
+            this.activity = activity;
             this.webView = webView;
         }
 
         @JavascriptInterface
         public void sendNotification(String title, String body) {
-            webView.post(() -> {
-                SharedPreferences prefs = context.getSharedPreferences("gb_smart_prefs", Context.MODE_PRIVATE);
+            activity.runOnUiThread(() -> {
+                SharedPreferences prefs = activity.getSharedPreferences("gb_smart_prefs", Context.MODE_PRIVATE);
                 String key = "notif_" + (title + body).hashCode();
                 long lastSent = prefs.getLong(key, 0);
                 long now = System.currentTimeMillis();
                 if ((now - lastSent) > 12L * 3600 * 1000) {
                     prefs.edit().putLong(key, now).apply();
-                    showSystemNotification(context, title, body);
+                    showSystemNotification(activity, title, body);
                 }
             });
         }
 
         @JavascriptInterface
         public void printPage(final boolean isLandscape) {
-            webView.post(() -> {
+            activity.runOnUiThread(() -> {
                 try {
-                    PrintManager pm = (PrintManager) context.getSystemService(Context.PRINT_SERVICE);
+                    PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
                     if (pm != null) {
                         PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("GradeBook");
                         PrintAttributes.Builder b = new PrintAttributes.Builder();
@@ -346,7 +310,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void saveFile(String data, String name) {
-            webView.post(() -> {
+            activity.runOnUiThread(() -> {
                 try {
                     pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
                     String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
