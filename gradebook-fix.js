@@ -56,10 +56,17 @@
         border: none !important;
         transform: none !important;
         zoom: 1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
+      }
+      .official-print-sheet table, [class*="print-sheet"] table, [class*="PrintSheet"] table {
+        width: 100% !important;
+        flex: 1 1 auto !important;
       }
       .official-print-sheet:last-of-type, [class*="print-sheet"]:last-of-type, [class*="PrintSheet"]:last-of-type {
         page-break-after: auto !important;
@@ -112,16 +119,30 @@
     }
 
     let isLandscape = false;
-    if (forceOrientation === 'landscape') isLandscape = true;
-    else if (forceOrientation === 'portrait') isLandscape = false;
-    else {
-      const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
-      const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
-      if (activeSheet) {
-        const ow = activeSheet.offsetWidth || activeSheet.scrollWidth;
-        const oh = activeSheet.offsetHeight || activeSheet.scrollHeight;
-        isLandscape = ow > oh;
-      }
+    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
+    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
+    const sheetText = activeSheet ? (activeSheet.textContent || '') : '';
+    const inlineStyle = activeSheet ? (activeSheet.getAttribute('style') || '') : '';
+
+    if (forceOrientation === 'landscape') {
+      isLandscape = true;
+    } else if (forceOrientation === 'portrait') {
+      isLandscape = false;
+    } else if (
+      sheetText.includes('سجل الدرجات الشامل') ||
+      inlineStyle.includes('297mm') ||
+      (activeSheet && /landscape/i.test(activeSheet.className))
+    ) {
+      isLandscape = true;
+    } else if (
+      inlineStyle.includes('210mm') ||
+      (activeSheet && /portrait/i.test(activeSheet.className))
+    ) {
+      isLandscape = false;
+    } else if (activeSheet) {
+      const ow = activeSheet.scrollWidth || activeSheet.offsetWidth;
+      const oh = activeSheet.scrollHeight || activeSheet.offsetHeight;
+      isLandscape = ow > oh;
     }
 
     let dynamicPageStyle = document.getElementById('_gb_dynamic_page');
