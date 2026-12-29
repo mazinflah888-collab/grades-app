@@ -75,76 +75,141 @@
     }
   `;
   document.head.appendChild(style);
-name: Build Grade Book Final Pro APK
 
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+  if (typeof window !== 'undefined') {
+    const NativeNotification = function(title, options) {
+      const body = (options && options.body) ? options.body : '';
+      if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
+        window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
+      }
+      this.title = title;
+      this.body = body;
+      this.close = function() {};
+    };
+    NativeNotification.permission = 'granted';
+    NativeNotification.requestPermission = function(cb) {
+      if (typeof cb === 'function') cb('granted');
+      return Promise.resolve('granted');
+    };
+    window.Notification = NativeNotification;
+  }
 
-permissions:
-  contents: write
+  function cleanTextNodes(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      if (root.nodeValue && /[٠-٩]/.test(root.nodeValue)) root.nodeValue = toEn(root.nodeValue);
+      return;
+    }
+    if (root.nodeType === 1 && root.tagName !== 'INPUT' && root.tagName !== 'TEXTAREA' && root.tagName !== 'SCRIPT' && root.tagName !== 'STYLE') {
+      root.childNodes.forEach(cleanTextNodes);
+    }
+  }
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+  new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type === 'characterData') cleanTextNodes(m.target);
+      else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-    steps:
-      - uses: actions/checkout@v4
+  function isCurrentSheetLandscape() {
+    const sheets = Array.from(document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]'));
+    const activeSheet = sheets.find(s => s.offsetParent !== null) || sheets[0];
+    const sheetText = activeSheet ? (activeSheet.textContent || '') : '';
+    const pageText = document.body.textContent || '';
 
-      - name: Prepare & Patch Source Engine
-        run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '.git' ! -name '*.zip' ! -name '*.keystore' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
-          unzip -o "*.zip" -d tmp_dir
-          SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
-          if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
-          rm -rf tmp_dir .aistudio .data public/assets/aistudio public/sw.js .github/workflows/build-android-apk.yml
-          python3 -c '
-          import glob, re
-          for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js"]:
-              for f in glob.glob(ext, recursive=True):
-                  if "node_modules" in f: continue
-                  c = open(f, "rb").read().decode("utf-8", errors="ignore")
-                  c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
-                  if f.endswith(".tsx") or f.endswith(".ts"):
-                      c = c.replace("isNativePlatform()", "false")
-                      c = c.replace("navigator.share", "undefined")
-                      if "enterprisePrintEngine" in f:
-                          c = re.sub(r"window\.print\(\)", "((window as any).triggerSmartAndroidPrint ? (window as any).triggerSmartAndroidPrint() : window.print())", c)
-                      if "OfficialPrintSheet" in f:
-                          c = re.sub(r"setExportSuccess\(\s*true\s*\)", "setExportSuccess(false)", c)
-                          c = re.sub(r"setPrintSuccess\(\s*true\s*\)", "setPrintSuccess(false)", c)
-                          c = re.sub(r"setIsPrinting\(\s*true\s*\)", "setIsPrinting(false)", c)
-                          c = re.sub(r"setIsPreparingPrint\(\s*true\s*\)", "setIsPreparingPrint(false)", c)
-                  open(f, "w", encoding="utf-8").write(c)
-          '
+    if (sheetText.includes('سجل الدرجات الشامل') || pageText.includes('سجل الدرجات الشامل')) {
+      return true;
+    }
+    if (activeSheet) {
+      const cls = activeSheet.className || '';
+      const st = activeSheet.getAttribute('style') || '';
+      if (/landscape|297mm/i.test(cls + ' ' + st)) return true;
+      if (/portrait|210mm/i.test(cls + ' ' + st)) return false;
+      const ow = activeSheet.scrollWidth || activeSheet.offsetWidth;
+      const oh = activeSheet.scrollHeight || activeSheet.offsetHeight;
+      if (ow > 0 && oh > 0) return ow > oh;
+    }
+    return false;
+  }
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+  let printBusy = false;
+  window.triggerSmartAndroidPrint = function(forceOrientation) {
+    if (printBusy) return;
+    cleanTextNodes(document.body);
+    if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
+      origPrint();
+      return;
+    }
+    printBusy = true;
+    setTimeout(() => { printBusy = false; }, 1200);
 
-      - name: Install Dependencies & Build Web
-        run: |
-          npm uninstall @capacitor/share @capacitor/filesystem || true
-          npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6 @capacitor/local-notifications@6 @capacitor/haptics@6
-          npm install -D --legacy-peer-deps @capacitor/assets
-          mkdir -p public
-          if [ -f "gradebook-fix.js" ]; then
-            cp -f gradebook-fix.js public/gradebook-fix.js
-            python3 -c '
-          import os, re
-          h = open("index.html", "r", encoding="utf-8").read()
-          v = os.environ.get("GITHUB_RUN_NUMBER", "1")
-          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
-          h = h.replace("</" + "body>", f"  <script src=\"./gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
-          open("index.html", "w", encoding="utf-8").write(h)
-          '
-          fi
-          npx vite build --base=./
+    const isLandscape = forceOrientation === 'landscape' ? true
+      : forceOrientation === 'portrait' ? false
+      : isCurrentSheetLandscape();
+
+    pageOrientationStyle.innerHTML = isLandscape
+      ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
+      : `@media print { @page { size: A4 portrait; margin: 4mm; } }`;
+
+    window.AndroidPro.printPage(isLandscape);
+  };
+
+  const origPrint = window.print.bind(window);
+  window.print = function() {
+    if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
+      window.triggerSmartAndroidPrint();
+    } else {
+      origPrint();
+    }
+  };
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest ? e.target.closest('button') : null;
+    if (btn && !printBusy) {
+      const txt = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
+      if (txt === 'طباعة' || txt === 'طباعة السجل' || txt === 'طباعة الورقة' || txt === 'طباعة الكشف') {
+        setTimeout(() => { window.triggerSmartAndroidPrint(); }, 100);
+      }
+    }
+  }, true);
+
+  const blobRegistry = new Map();
+  let saveLock = false;
+
+  function sendToAndroidSave(dataUrl, fileName) {
+    if (saveLock || !window.AndroidPro || typeof window.AndroidPro.saveFile !== 'function') return;
+    saveLock = true;
+    setTimeout(() => { saveLock = false; }, 1500);
+    window.AndroidPro.saveFile(dataUrl, fileName);
+  }
+
+  const origCreateURL = URL.createObjectURL;
+  URL.createObjectURL = function(blob) {
+    const url = origCreateURL.apply(this, arguments);
+    if (blob instanceof Blob && blob.size > 0) blobRegistry.set(url, blob);
+    return url;
+  };
+
+  const origAnchorClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function() {
+    if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:')) && window.AndroidPro) {
+      const fileName = this.download || ('GradeBook_' + Date.now() + '.xlsx');
+      if (this.href.startsWith('data:')) { sendToAndroidSave(this.href, fileName); return; }
+      const blob = blobRegistry.get(this.href);
+      if (blob) {
+        const reader = new FileReader();
+        reader.onloadend = () => sendToAndroidSave(reader.result, fileName);
+        reader.readAsDataURL(blob);
+        return;
+      }
+      fetch(this.href).then(r => r.blob()).then(b => {
+        const reader = new FileReader();
+        reader.onloadend = () => sendToAndroidSave(reader.result, fileName);
+        reader.readAsDataURL(b);
+      });
+      return;
+    }
+    return origAnchorClick.apply(this, arguments);
+  };
+})();
