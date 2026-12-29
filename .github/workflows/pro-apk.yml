@@ -37,6 +37,8 @@ jobs:
                       if "OfficialPrintSheet" in f:
                           c = re.sub(r"setExportSuccess\(\s*true\s*\)", "setExportSuccess(false)", c)
                           c = re.sub(r"setPrintSuccess\(\s*true\s*\)", "setPrintSuccess(false)", c)
+                          c = re.sub(r"setIsPrinting\(\s*true\s*\)", "setIsPrinting(false)", c)
+                          c = re.sub(r"setIsPreparingPrint\(\s*true\s*\)", "setIsPreparingPrint(false)", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
