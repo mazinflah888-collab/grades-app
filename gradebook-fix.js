@@ -8,19 +8,9 @@
       font-variant-numeric: lining-nums tabular-nums !important;
       font-feature-settings: "locl" 0 !important;
     }
-    input, td, th, .grade-cell {
+    input[type="number"], input[inputmode="decimal"], .grade-cell {
       direction: ltr !important;
       unicode-bidi: isolate !important;
-    }
-    .official-print-sheet table td,
-    .official-print-sheet table th,
-    [class*="print-sheet"] table td,
-    [class*="print-sheet"] table th,
-    [class*="PrintSheet"] table td,
-    [class*="PrintSheet"] table th {
-      line-height: 1.15 !important;
-      padding-top: 2px !important;
-      padding-bottom: 2px !important;
     }
     @media print {
       html, body {
