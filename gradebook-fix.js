@@ -13,19 +13,55 @@
       unicode-bidi: isolate !important;
     }
     @media print {
+      @page {
+        margin: 4mm !important;
+      }
       html, body {
         width: 100% !important;
+        height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
+        overflow: visible !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
+      body * {
+        visibility: hidden !important;
+      }
+      .official-print-sheet,
+      .official-print-sheet *,
+      [class*="print-sheet"],
+      [class*="print-sheet"] *,
+      [class*="PrintSheet"],
+      [class*="PrintSheet"] * {
+        visibility: visible !important;
+      }
+      .official-print-sheet,
+      [class*="print-sheet"],
+      [class*="PrintSheet"] {
+        position: relative !important;
+        left: 0 !important;
+        top: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
+        min-width: 100% !important;
         margin: 0 auto !important;
+        padding: 4mm !important;
         box-shadow: none !important;
+        border: none !important;
+        transform: none !important;
+        zoom: 1 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .official-print-sheet:last-of-type,
+      [class*="print-sheet"]:last-of-type,
+      [class*="PrintSheet"]:last-of-type {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
     }
   `;
@@ -63,7 +99,26 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
+      
+      // تهيئة الأوراق للطباعة قبل إرسالها لمحرك أندرويد مباشرة
+      const sheets = document.querySelectorAll('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
+      const savedStyles = [];
+      sheets.forEach(s => {
+        savedStyles.push({ el: s, zoom: s.style.zoom, transform: s.style.transform, width: s.style.width });
+        s.style.zoom = '1';
+        s.style.transform = 'none';
+        s.style.width = '100%';
+      });
+
       window.AndroidPro.printPage(isLandscape);
+
+      setTimeout(() => {
+        savedStyles.forEach(item => {
+          item.el.style.zoom = item.zoom;
+          item.el.style.transform = item.transform;
+          item.el.style.width = item.width;
+        });
+      }, 1500);
       return true;
     }
     return false;
