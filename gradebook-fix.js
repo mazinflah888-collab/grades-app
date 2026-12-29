@@ -1,8 +1,9 @@
 (function() {
   const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-  const toEn = s => s ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
+  const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
 
-  // 1. اعتراض دوال تحويل الأرقام الأصلية في المتصفح (Number / String / Intl)
+  document.documentElement.setAttribute('lang', 'en');
+
   const origToLocaleString = Number.prototype.toLocaleString;
   Number.prototype.toLocaleString = function(locales, options) {
     return toEn(origToLocaleString.call(this, 'en-US', options));
@@ -13,25 +14,16 @@
     return toEn(origIntlFormat.call(this, num));
   };
 
-  // 2. فرض الخطوط الإنجليزية للأرقام ومنع خط سامسونج العربي
-  const style = document.createElement('style');
-  style.innerHTML = `
-    @font-face {
-      font-family: 'StrictLatinDigits';
-      src: local('Roboto'), local('Arial'), local('Helvetica');
-      unicode-range: U+0030-0039, U+0660-0669, U+002E, U+002D;
-    }
+  const coreCSS = `
     html, body, *, *::before, *::after {
-      font-family: 'StrictLatinDigits', 'IBM Plex Sans Arabic', 'Roboto', sans-serif !important;
+      font-family: 'ForceLatinDigits', 'IBM Plex Sans Arabic', 'Roboto', 'Arial', sans-serif !important;
       font-variant-numeric: lining-nums tabular-nums !important;
       font-feature-settings: "locl" 0 !important;
     }
-    input, textarea, td, th, button, span, div {
-      unicode-bidi: isolate;
-    }
-    input[type="number"], input[inputmode="decimal"], td, .grade-cell {
+    input, textarea, td, th, .grade-cell, [class*="grade"], [class*="score"] {
+      font-family: 'ForceLatinDigits', 'Roboto', 'Arial', sans-serif !important;
       direction: ltr !important;
-      font-family: 'Roboto', 'Arial', sans-serif !important;
+      unicode-bidi: isolate !important;
     }
     @media print {
       html, body {
@@ -44,9 +36,27 @@
       }
     }
   `;
-  document.head.appendChild(style);
 
-  // 3. اعتراض إدخال القيم في حقول الإدخال السريع والصوتي قبل وصولها لـ React
+  function injectIntoDoc(doc) {
+    if (!doc || !doc.head) return;
+    doc.documentElement.setAttribute('lang', 'en');
+    if (!doc.getElementById('_gb_latin_style')) {
+      const s = doc.createElement('style');
+      s.id = '_gb_latin_style';
+      s.innerHTML = coreCSS;
+      doc.head.appendChild(s);
+    }
+    const fontLink = document.querySelector('link[href*="exact-fonts"]');
+    if (fontLink && !doc.querySelector('link[href*="exact-fonts"]')) {
+      const l = doc.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = fontLink.href;
+      doc.head.appendChild(l);
+    }
+  }
+
+  injectIntoDoc(document);
+
   const valDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
   if (valDesc && valDesc.set) {
     Object.defineProperty(window.HTMLInputElement.prototype, 'value', {
@@ -70,6 +80,15 @@
       return;
     }
     if (root.nodeType === 1) {
+      if (root.getAttribute('lang') === 'ar') root.setAttribute('lang', 'en');
+      if (root.tagName === 'IFRAME') {
+        try {
+          if (root.contentDocument) {
+            injectIntoDoc(root.contentDocument);
+            cleanAll(root.contentDocument.body);
+          }
+        } catch (e) {}
+      }
       if (root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') {
         if (root.getAttribute('lang') !== 'en') root.setAttribute('lang', 'en');
         if (root.type !== 'password' && root.value && /[٠-٩]/.test(root.value)) {
@@ -100,24 +119,46 @@
     }
   }, true);
 
-  setInterval(() => cleanAll(document.body), 300);
+  setInterval(() => cleanAll(document.body), 250);
 
-  // 4. ربط الطباعة مع الأندرويد
-  const origPrint = window.print.bind(window);
-  window.print = function() {
+  function executeAndroidPrint() {
+    cleanAll(document.body);
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       const hasLandscape = Array.from(document.querySelectorAll('style')).some(s =>
         s.innerHTML.includes('A4 landscape') || s.innerHTML.includes('size: landscape')
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
-      setTimeout(() => window.AndroidPro.printPage(isLandscape), 200);
-    } else {
-      origPrint();
+      window.AndroidPro.printPage(isLandscape);
+      return true;
     }
+    return false;
+  }
+
+  const origPrint = window.print.bind(window);
+  window.print = function() {
+    if (!executeAndroidPrint()) origPrint();
   };
 
-  // 5. حفظ الملفات
+  const origOpen = window.open;
+  window.open = function(url, name, specs) {
+    const win = origOpen ? origOpen.apply(this, arguments) : null;
+    if (win) {
+      setTimeout(() => {
+        try {
+          if (win.document) {
+            injectIntoDoc(win.document);
+            cleanAll(win.document.body);
+          }
+          win.print = function() {
+            if (!executeAndroidPrint()) origPrint();
+          };
+        } catch (e) {}
+      }, 150);
+    }
+    return win;
+  };
+
   let saveLock = false;
   function safeSave(dataUrl, fileName) {
     if (saveLock || !window.AndroidPro || !window.AndroidPro.saveFile) return;
