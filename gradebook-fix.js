@@ -21,6 +21,12 @@
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
+      .official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        box-shadow: none !important;
+      }
     }
   `;
   document.head.appendChild(style);
@@ -45,10 +51,14 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  // 1. تفعيل زر الطباعة وربطه بنظام الأندرويد مباشرة
+  // منع تكرار الطباعة مرتين باستخدام قفل زمني (printLock)
+  let printLock = false;
   function triggerAndroidPrint() {
+    if (printLock) return true;
     cleanTextNodes(document.body);
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
+      printLock = true;
+      setTimeout(() => { printLock = false; }, 2500);
       const hasLandscape = Array.from(document.querySelectorAll('style')).some(s =>
         s.innerHTML.includes('A4 landscape') || s.innerHTML.includes('size: landscape')
       );
@@ -67,20 +77,7 @@
     }
   };
 
-  // التقاط النقر المباشر على أزرار الطباعة في حال استخدم التطبيق استدعاءً داخلياً
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest ? e.target.closest('button') : null;
-    if (btn) {
-      const label = (btn.innerText || btn.getAttribute('aria-label') || '').trim();
-      if (label === 'طباعة' || label === 'طباعة السجل' || label === 'طباعة الورقة' || label === 'Print') {
-        setTimeout(() => {
-          triggerAndroidPrint();
-        }, 350);
-      }
-    }
-  }, true);
-
-  // 2. تفعيل نافذة الحفظ الرسمية للإكسل والملفات بدلاً من المشاركة
+  // حفظ ملفات Excel و PDF مباشرة
   const blobRegistry = new Map();
   let saveLock = false;
 
