@@ -1,4 +1,4 @@
-name: Build Grade Book Clean APK
+name: Build Grade Book Fix White Screen APK
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
           path: gradebook.keystore
           key: permanent-gradebook-release-key-v3
 
-      - name: Prepare Project
+      - name: Prepare Project & Fix Paths
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -28,7 +28,7 @@ jobs:
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
           rm -rf tmp_dir .aistudio .data public/assets/aistudio public/sw.js .github/workflows/build-android-apk.yml
           python3 -c '
-          import glob, re
+          import glob, re, os
           ar_map = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
           for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js"]:
               for f in glob.glob(ext, recursive=True):
@@ -38,6 +38,11 @@ jobs:
                   if "VoiceGrade" not in f and "iraqiVoice" not in f:
                       c = c.translate(ar_map)
                   open(f, "w", encoding="utf-8").write(c)
+          if os.path.exists("vite.config.ts"):
+              vc = open("vite.config.ts", "r", encoding="utf-8").read()
+              if "base:" not in vc:
+                  vc = vc.replace("defineConfig({", "defineConfig({\n  base: \"./\",", 1)
+                  open("vite.config.ts", "w", encoding="utf-8").write(vc)
           '
 
       - uses: actions/setup-node@v4
@@ -50,9 +55,8 @@ jobs:
 
       - name: Build Web
         run: |
-          npm uninstall @capacitor/splash-screen || true
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/splash-screen@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
@@ -60,7 +64,7 @@ jobs:
           import os
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
-          h = h.replace("</" + "body>", f"  <script src=\"/gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
+          h = h.replace("</" + "body>", f"  <script src=\"./gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
