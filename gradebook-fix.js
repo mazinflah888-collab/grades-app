@@ -4,9 +4,44 @@
 
   const style = document.createElement('style');
   style.innerHTML = `
+    html, body {
+      overscroll-behavior-y: none !important;
+      overscroll-behavior-x: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      -webkit-touch-callout: none !important;
+      scroll-behavior: smooth !important;
+      user-select: none !important;
+    }
+    input, textarea {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+    }
     html, body, *, *::before, *::after {
       font-variant-numeric: lining-nums tabular-nums !important;
       font-feature-settings: "locl" 0 !important;
+    }
+    /* حركات الاستجابة اللمسية للأزرار وعناصر التنقل مثل التطبيقات الأصلية */
+    button, a, [role="button"], nav button {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.18s ease !important;
+      will-change: transform;
+    }
+    button:active, [role="button"]:active, nav button:active {
+      transform: scale(0.96) !important;
+      opacity: 0.88 !important;
+    }
+    /* حركة ظهور ناعمة للنوافذ المنبثقة والقوائم */
+    [role="dialog"], [class*="modal"], [class*="Modal"], [class*="drawer"], [class*="Drawer"] {
+      animation: nativeModalEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+    @keyframes nativeModalEnter {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
     input[type="number"], input[inputmode="decimal"], .grade-cell {
       direction: ltr !important;
@@ -78,7 +113,15 @@
   `;
   document.head.appendChild(style);
 
-  // ربط الإشعارات الذكية مع نظام الأندرويد (مع منع الإزعاج والتكرار)
+  // اهتزاز لمسي خفيف (Haptic Feedback) عند النقر على الأزرار مثل التطبيقات الأصلية
+  document.addEventListener('pointerdown', function(e) {
+    const target = e.target.closest ? e.target.closest('button, [role="button"], nav a') : null;
+    if (target && !target.disabled && navigator.vibrate) {
+      try { navigator.vibrate(10); } catch (err) {}
+    }
+  }, { passive: true });
+
+  // ربط الإشعارات الذكية مع نظام الأندرويد
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
