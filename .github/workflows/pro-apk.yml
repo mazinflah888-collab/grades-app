@@ -17,7 +17,7 @@ jobs:
 
       - name: Prepare Project
         run: |
-          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name '*.keystore' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '.git' ! -name '*.zip' ! -name '*.keystore' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
           SUBDIR=$(find tmp_dir -name "package.json" -printf "%h\n" | head -n 1)
           if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR"/* .; else cp -rf tmp_dir/* .; fi
@@ -110,7 +110,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -f gradebook.keystore
-          git commit -m "Save signing key permanently" || true
+          git commit -m "Save signing key permanently [skip ci]" || true
           git push || true
 
       - uses: softprops/action-gh-release@v2
