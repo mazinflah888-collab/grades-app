@@ -1,4 +1,4 @@
-name: Build Grade Book Exact Preview APK
+name: Build Grade Book Perfect Nav & Print APK
 
 on:
   push:
@@ -89,15 +89,21 @@ jobs:
           '
           if [ -f "icon.png" ]; then
             mkdir -p assets && cp -f icon.png assets/icon-only.png && cp -f icon.png assets/icon-foreground.png && cp -f icon.png assets/icon-background.png
-            npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc'
+            npx capacitor-assets generate --android --iconBackgroundColor '#f8fafc' --splashBackgroundColor '#f8fafc'
           fi
           npx cap sync android
           python3 -c '
-          import glob, re
+          import glob, re, base64
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
               t = open(f, "r", encoding="utf-8").read()
               t = re.sub(r"<string name=\"app_name\">.*?</" + "string>", "<string name=\"app_name\">Grade Book</" + "string>", t)
               t = re.sub(r"<string name=\"title_activity_main\">.*?</" + "string>", "<string name=\"title_activity_main\">Grade Book</" + "string>", t)
+              open(f, "w", encoding="utf-8").write(t)
+          items_b64 = "PGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodFN0YXR1c0JhciI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodE5hdmlnYXRpb25CYXIiPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6bmF2aWdhdGlvbkJhckNvbG9yIj4jZjFmM2Y1PC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOnN0YXR1c0JhckNvbG9yIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOndpbmRvd09wdE91dEVkZ2VUb0VkZ2VFbmZvcmNlbWVudCI+dHJ1ZTwvaXRlbT4="
+          items = base64.b64decode(items_b64).decode("utf-8")
+          for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
+              t = open(f, "r", encoding="utf-8").read()
+              t = t.replace("</" + "style>", items + "\n    </" + "style>")
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
