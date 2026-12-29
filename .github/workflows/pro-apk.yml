@@ -1,4 +1,4 @@
-name: Build Grade Book Fix White Screen APK
+name: Build Grade Book Complete APK
 
 on:
   push:
@@ -34,6 +34,10 @@ jobs:
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
                   c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
+                  if f.endswith(".tsx") or f.endswith(".ts"):
+                      c = c.replace("isNativePlatform()", "false")
+                      if any(k in f for k in ["Print", "print", "Sheet", "sheet"]):
+                          c = c.replace("window.innerWidth", "1280").replace("window.innerHeight", "1050")
                   open(f, "w", encoding="utf-8").write(c)
           '
 
