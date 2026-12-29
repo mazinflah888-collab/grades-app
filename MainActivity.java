@@ -195,55 +195,170 @@ public class MainActivity extends BridgeActivity {
             decorView.setSystemUiVisibility(flags);
         }
     }
-(function() {
-  const arNums = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-  const toEn = s => (s !== null && s !== undefined) ? String(s).replace(/[٠-٩]/g, d => arNums.indexOf(d)) : '';
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        applySystemBarStyle();
+        requestAppPermissions();
+        scheduleSmartBackgroundCheck();
 
-  const style = document.createElement('style');
-  style.innerHTML = `
-    html, body, *, *::before, *::after {
-      font-variant-numeric: lining-nums tabular-nums !important;
-      font-feature-settings: "locl" 0 !important;
-    }
-    input[type="number"], input[inputmode="decimal"], .grade-cell {
-      direction: ltr !important;
-      unicode-bidi: isolate !important;
-    }
-  `;
-  document.head.appendChild(style);
+        View rootView = findViewById(android.R.id.content);
+        if (rootView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
+                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+                return insets;
+            });
+        }
 
-  if (typeof window !== 'undefined') {
-    const NativeNotification = function(title, options) {
-      const body = (options && options.body) ? options.body : '';
-      if (window.AndroidPro && typeof window.AndroidPro.sendNotification === 'function') {
-        window.AndroidPro.sendNotification(String(title || 'Grade Book'), String(body));
-      }
-      this.title = title;
-      this.body = body;
-      this.close = function() {};
-    };
-    NativeNotification.permission = 'granted';
-    NativeNotification.requestPermission = function(cb) {
-      if (typeof cb === 'function') cb('granted');
-      return Promise.resolve('granted');
-    };
-    window.Notification = NativeNotification;
-  }
+        saveLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
+            if (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null && pendingBytes != null) {
+                try (OutputStream os = getContentResolver().openOutputStream(res.getData().getData())) {
+                    if (os != null) os.write(pendingBytes);
+                    Toast.makeText(this, "تم حفظ الملف بنجاح", Toast.LENGTH_SHORT).show();
+                } catch (Exception ignored) {}
+            }
+            pendingBytes = null;
+        });
 
-  function cleanTextNodes(root) {
-    if (!root) return;
-    if (root.nodeType === 3) {
-      if (root.nodeValue && /[٠-٩]/.test(root.nodeValue)) root.nodeValue = toEn(root.nodeValue);
-      return;
-    }
-    if (root.nodeType === 1 && root.tagName !== 'INPUT' && root.tagName !== 'TEXTAREA' && root.tagName !== 'SCRIPT' && root.tagName !== 'STYLE') {
-      root.childNodes.forEach(cleanTextNodes);
-    }
-  }
+        fileChooserLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), res -> {
+            if (filePathCallback == null) return;
+            Uri[] r = (res.getResultCode() == Activity.RESULT_OK && res.getData() != null && res.getData().getData() != null)
+                ? new Uri[]{ res.getData().getData() } : null;
+            filePathCallback.onReceiveValue(r);
+            filePathCallback = null;
+        });
 
-  new MutationObserver((mutations) => {
-    for (const m of mutations) {
-      if (m.type === 'characterData') cleanTextNodes(m.target);
-      else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
+                    getBridge().getWebView().goBack();
+                } else {
+                    finish();
+                }
+            }
+        });
     }
-  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        WebView w = getBridge().getWebView();
+        w.setBackgroundColor(Color.parseColor("#f8fafc"));
+        WebSettings settings = w.getSettings();
+        settings.setTextZoom(100);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        w.addJavascriptInterface(new AndroidProBridge(this, w), "AndroidPro");
+        w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> request.grant(request.getResources()));
+            }
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams pr) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                fileChooserLauncher.launch(Intent.createChooser(i, "اختر ملف"));
+                return true;
+            }
+        });
+    }
+
+    public class AndroidProBridge {
+        private final Activity activity;
+        private final WebView webView;
+
+        public AndroidProBridge(Activity activity, WebView webView) {
+            this.activity = activity;
+            this.webView = webView;
+        }
+
+        @JavascriptInterface
+        public void sendNotification(String title, String body) {
+            activity.runOnUiThread(() -> {
+                SharedPreferences prefs = activity.getSharedPreferences("gb_smart_prefs", Context.MODE_PRIVATE);
+                String key = "notif_" + (title + body).hashCode();
+                long lastSent = prefs.getLong(key, 0);
+                long now = System.currentTimeMillis();
+                if ((now - lastSent) > 12L * 3600 * 1000) {
+                    prefs.edit().putLong(key, now).apply();
+                    showSystemNotification(activity, title, body);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void printHtml(final String htmlContent, final boolean isLandscape) {
+            activity.runOnUiThread(() -> {
+                try {
+                    WebView pw = new WebView(activity);
+                    pw.getSettings().setJavaScriptEnabled(false);
+                    pw.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            try {
+                                PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                                if (pm != null) {
+                                    PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("GradeBook");
+                                    PrintAttributes.Builder b = new PrintAttributes.Builder();
+                                    b.setMediaSize(isLandscape ? PrintAttributes.MediaSize.ISO_A4.asLandscape() : PrintAttributes.MediaSize.ISO_A4.asPortrait());
+                                    b.setMinMargins(PrintAttributes.Margins.NO_MARGINS);
+                                    b.setResolution(new PrintAttributes.Resolution("pdf", "pdf", 300, 300));
+                                    pm.print("GradeBook", adapter, b.build());
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                    pw.loadDataWithBaseURL("http://localhost/", htmlContent, "text/html", "UTF-8", null);
+                    printHelperWebView = pw;
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void printPage(final boolean isLandscape) {
+            activity.runOnUiThread(() -> {
+                try {
+                    PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                    if (pm != null) {
+                        PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("GradeBook");
+                        PrintAttributes.Builder b = new PrintAttributes.Builder();
+                        b.setMediaSize(isLandscape ? PrintAttributes.MediaSize.ISO_A4.asLandscape() : PrintAttributes.MediaSize.ISO_A4.asPortrait());
+                        b.setMinMargins(PrintAttributes.Margins.NO_MARGINS);
+                        b.setResolution(new PrintAttributes.Resolution("pdf", "pdf", 300, 300));
+                        pm.print("GradeBook", adapter, b.build());
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String data, String name) {
+            activity.runOnUiThread(() -> {
+                try {
+                    pendingBytes = data.contains(",") ? Base64.decode(data.substring(data.indexOf(",") + 1), Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
+                    String fn = (name != null && name.contains(".")) ? name : ("GradeBook_" + System.currentTimeMillis() + ".xlsx");
+                    String mime = "*/*";
+                    if (fn.endsWith(".xlsx")) mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    else if (fn.endsWith(".pdf")) mime = "application/pdf";
+                    else if (fn.endsWith(".json")) mime = "application/json";
+                    else if (fn.endsWith(".csv")) mime = "text/csv";
+                    else if (fn.endsWith(".png")) mime = "image/png";
+                    else if (fn.endsWith(".jpg") || fn.endsWith(".jpeg")) mime = "image/jpeg";
+
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType(mime);
+                    i.putExtra(Intent.EXTRA_TITLE, fn);
+                    saveLauncher.launch(i);
+                } catch (Exception ignored) {}
+            });
+        }
+    }
+}
