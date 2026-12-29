@@ -1,4 +1,4 @@
-name: Build Grade Book Samsung Fix APK
+name: Build Grade Book Clean APK
 
 on:
   push:
@@ -18,9 +18,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: gradebook.keystore
-          key: permanent-gradebook-release-key-v2
+          key: permanent-gradebook-release-key-v3
 
-      - name: Clean & Patch Samsung Numpad + Print + Voice Engine
+      - name: Prepare Project
         run: |
           find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '*.zip' ! -name 'icon.png' ! -name 'capacitor.config.json' ! -name 'MainActivity.java' ! -name 'gradebook-fix.js' ! -name '.github' -exec rm -rf {} +
           unzip -o "*.zip" -d tmp_dir
@@ -30,25 +30,13 @@ jobs:
           python3 -c '
           import glob, re
           ar_map = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
-          for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"]:
+          for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js"]:
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
                   c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
-                  c = c.replace("lang=\"ar\"", "lang=\"en\"").replace("lang=\x27ar\x27", "lang=\x27en\x27")
-                  if f.endswith(".tsx") or f.endswith(".ts"):
-                      if "VoiceGrade" not in f and "iraqiVoice" not in f:
-                          c = c.translate(ar_map)
-                      c = c.replace("isNativePlatform()", "false")
-                      c = c.replace("getPlatform()", "\"web\"")
-                      c = c.replace("window.innerWidth", "1280").replace("window.innerHeight", "1050")
-                      if "VoiceGrade" in f or "iraqiVoice" in f:
-                          c = re.sub(r"(\w+)\.replace\(", lambda m: f"String({m.group(1)}).replace(/[\\u0660-\\u0669]/g, d => \"0123456789\"[\"\\u0660\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666\\u0667\\u0668\\u0669\".indexOf(d)]).replace(", c)
-                      if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEval"]):
-                          c = re.sub(r"\b\w+\.target\.select\(\)", "", c)
-                          c = re.sub(r"type=[\"\x27](?:text|tel)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\"", c)
-                          c = re.sub(r"inputMode=[\"\x27](?:numeric|decimal)[\"\x27]", "type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\"", c)
-                          c = re.sub(r"<input\b(?![^>]*\btype=)", "<input type=\"number\" step=\"any\" inputMode=\"decimal\" lang=\"en\" ", c)
+                  if "VoiceGrade" not in f and "iraqiVoice" not in f:
+                      c = c.translate(ar_map)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
@@ -60,38 +48,23 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build Web & Bundle IBM Plex Font
+      - name: Build Web
         run: |
           npm uninstall @capacitor/splash-screen || true
           npm install --legacy-peer-deps
-          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6 @fontsource/ibm-plex-sans-arabic
+          npm install --legacy-peer-deps react-is @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/status-bar@6
           npm install -D --legacy-peer-deps @capacitor/assets
           mkdir -p public
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
-          import os, base64, re
-          css = ""
-          for w in ["400", "500", "600", "700"]:
-              p_lat = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-{w}-normal.woff2"
-              if os.path.exists(p_lat):
-                  b64_lat = base64.b64encode(open(p_lat, "rb").read()).decode()
-                  css += f"@font-face{{font-family:\"ForceLatinDigits\";src:url(data:font/woff2;base64,{b64_lat}) format(\"woff2\");font-weight:{w};font-style:normal;unicode-range:U+0030-0039,U+0660-0669,U+002E,U+002D}}\n"
-              for sub in ["arabic", "latin"]:
-                  p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-{sub}-{w}-normal.woff2"
-                  if os.path.exists(p_i):
-                      b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
-                      css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal}}\n"
-          css += "html,body,*,*:before,*:after{font-family:\"ForceLatinDigits\",\"IBM Plex Sans Arabic\",sans-serif!important;font-variant-numeric:lining-nums!important}\n"
-          open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
+          import os
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
-          h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
-          h = h.replace("</" + "head>", f"  <link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\">\n</" + "head>")
           h = h.replace("</" + "body>", f"  <script src=\"/gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
           '
           npm run build
+
       - name: Build & Sign APK
         run: |
           npx cap add android || true
@@ -107,21 +80,11 @@ jobs:
           fi
           npx cap sync android
           python3 -c '
-          import glob, re, os, base64
-          os.makedirs("android/app/src/main/res/drawable", exist_ok=True)
-          xml_b64 = "PHNoYXBlIHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+PHNvbGlkIGFuZHJvaWQ6Y29sb3I9IiMwMDAwMDAwMCIvPjwvc2hhcGU+"
-          open("android/app/src/main/res/drawable/no_icon_splash.xml", "wb").write(base64.b64decode(xml_b64))
+          import glob, re
           for f in glob.glob("android/app/src/main/res/**/strings.xml", recursive=True):
               t = open(f, "r", encoding="utf-8").read()
               t = re.sub(r"<string name=\"app_name\">.*?</" + "string>", "<string name=\"app_name\">Grade Book</" + "string>", t)
               t = re.sub(r"<string name=\"title_activity_main\">.*?</" + "string>", "<string name=\"title_activity_main\">Grade Book</" + "string>", t)
-              open(f, "w", encoding="utf-8").write(t)
-          items_b64 = "PGl0ZW0gbmFtZT0id2luZG93QWN0aW9uQmFyIj5mYWxzZTwvaXRlbT4KPGl0ZW0gbmFtZT0id2luZG93Tm9UaXRsZSI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dCYWNrZ3JvdW5kIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOnN0YXR1c0JhckNvbG9yIj4jZjhmYWZjPC9pdGVtPgo8aXRlbSBuYW1lPSJhbmRyb2lkOm5hdmlnYXRpb25CYXJDb2xvciI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodFN0YXR1c0JhciI+dHJ1ZTwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dMaWdodE5hdmlnYXRpb25CYXIiPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93RGlzYWJsZVByZXZpZXciPnRydWU8L2l0ZW0+CjxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93U3BsYXNoU2NyZWVuQmFja2dyb3VuZCI+I2Y4ZmFmYzwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dTcGxhc2hTY3JlZW5BbmltYXRlZEljb24iPkBkcmF3YWJsZS9ub19pY29uX3NwbGFzaDwvaXRlbT4KPGl0ZW0gbmFtZT0iYW5kcm9pZDp3aW5kb3dTcGxhc2hTY3JlZW5BbmltYXRpb25EdXJhdGlvbiI+MDwvaXRlbT4="
-          items = base64.b64decode(items_b64).decode("utf-8")
-          for f in glob.glob("android/app/src/main/res/**/styles.xml", recursive=True):
-              t = open(f, "r", encoding="utf-8").read()
-              t = re.sub(r"parent=\"[^\"]*\"", "parent=\"Theme.AppCompat.Light.NoActionBar\"", t)
-              t = t.replace("</" + "style>", items + "\n    </" + "style>")
               open(f, "w", encoding="utf-8").write(t)
           p = "android/app/src/main/AndroidManifest.xml"
           t = open(p, "r", encoding="utf-8").read()
@@ -143,6 +106,6 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: Grade Book Release v2.0.${{ github.run_number }}
+          tag_name: v3.0.${{ github.run_number }}
+          name: Grade Book Release v3.0.${{ github.run_number }}
           files: GradeBook-v${{ github.run_number }}.apk
