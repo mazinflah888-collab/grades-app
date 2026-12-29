@@ -15,6 +15,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -54,6 +56,16 @@ public class MainActivity extends BridgeActivity {
     private ActivityResultLauncher<Intent> saveLauncher;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<Intent> fileChooserLauncher;
+    private final Handler navLockHandler = new Handler(Looper.getMainLooper());
+    private final Runnable navLockRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing() && !isDestroyed()) {
+                applySystemBarStyle();
+                navLockHandler.postDelayed(this, 1000);
+            }
+        }
+    };
 
     public static class SmartReminderReceiver extends BroadcastReceiver {
         @Override
@@ -63,7 +75,6 @@ public class MainActivity extends BridgeActivity {
             long lastNotified = prefs.getLong("last_reminder_time", 0);
             long now = System.currentTimeMillis();
 
-            // إشعار ذكي غير مزعج: يظهر فقط إذا لم يُفتح التطبيق منذ 48 ساعة ولم يُرسل تذكير خلال 24 ساعة
             if ((now - lastOpen) > 48L * 3600 * 1000 && (now - lastNotified) > 24L * 3600 * 1000) {
                 prefs.edit().putLong("last_reminder_time", now).apply();
                 showSystemNotification(
@@ -153,25 +164,27 @@ public class MainActivity extends BridgeActivity {
 
     private void applySystemBarStyle() {
         Window window = getWindow();
+        if (window == null) return;
         WindowCompat.setDecorFitsSystemWindows(window, true);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
         int statusBgColor = Color.parseColor("#f8fafc");
-        int navLightColor = Color.parseColor("#f1f3f5");
+        int navPureWhite = Color.parseColor("#ffffff");
         window.getDecorView().setBackgroundColor(statusBgColor);
         window.setStatusBarColor(statusBgColor);
-        window.setNavigationBarColor(navLightColor);
+        window.setNavigationBarColor(navPureWhite);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.setNavigationBarDividerColor(Color.parseColor("#e2e8f0"));
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setNavigationBarContrastEnforced(true);
+            window.setNavigationBarContrastEnforced(false);
         }
 
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(window, window.getDecorView());
+        View decorView = window.getDecorView();
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(window, decorView);
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(true);
             insetsController.setAppearanceLightNavigationBars(true);
@@ -186,9 +199,10 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            window.getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            );
+            int flags = decorView.getSystemUiVisibility();
+            flags &= ~View.SYSTEM_UI_FLAG_LOW_PROFILE;
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decorView.setSystemUiVisibility(flags);
         }
     }
     @Override
@@ -203,6 +217,7 @@ public class MainActivity extends BridgeActivity {
             ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
                 v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+                applySystemBarStyle();
                 return insets;
             });
         }
@@ -235,6 +250,20 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applySystemBarStyle();
+        navLockHandler.removeCallbacks(navLockRunnable);
+        navLockHandler.postDelayed(navLockRunnable, 300);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        navLockHandler.removeCallbacks(navLockRunnable);
     }
 
     @Override
@@ -291,7 +320,6 @@ public class MainActivity extends BridgeActivity {
                 String key = "notif_" + (title + body).hashCode();
                 long lastSent = prefs.getLong(key, 0);
                 long now = System.currentTimeMillis();
-                // منع تكرار نفس الإشعار خلال 12 ساعة لعدم الإزعاج
                 if ((now - lastSent) > 12L * 3600 * 1000) {
                     prefs.edit().putLong(key, now).apply();
                     showSystemNotification(context, title, body);
