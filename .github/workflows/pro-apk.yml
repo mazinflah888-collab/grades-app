@@ -29,15 +29,19 @@ jobs:
           rm -rf tmp_dir .aistudio .data public/assets/aistudio public/sw.js .github/workflows/build-android-apk.yml
           python3 -c '
           import glob, re
+          ar_map = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
           for ext in ["**/*.tsx", "**/*.ts", "**/*.jsx", "**/*.js", "**/*.css", "**/*.html"]:
               for f in glob.glob(ext, recursive=True):
                   if "node_modules" in f: continue
                   c = open(f, "rb").read().decode("utf-8", errors="ignore")
                   c = re.sub(r"toLocaleString\(\s*[\"\x27]ar[^\"\x27]*[\"\x27]", "toLocaleString(\"en-US\"", c)
+                  c = c.replace("lang=\"ar\"", "lang=\"en\"").replace("lang=\x27ar\x27", "lang=\x27en\x27")
                   if f.endswith(".tsx") or f.endswith(".ts"):
+                      if "VoiceGrade" not in f and "iraqiVoice" not in f:
+                          c = c.translate(ar_map)
                       c = c.replace("isNativePlatform()", "false")
-                      if any(k in f for k in ["Print", "print", "Sheet", "sheet"]):
-                          c = c.replace("window.innerWidth", "1024").replace("window.innerHeight", "900")
+                      c = c.replace("getPlatform()", "\"web\"")
+                      c = c.replace("window.innerWidth", "1280").replace("window.innerHeight", "1050")
                       if "VoiceGrade" in f or "iraqiVoice" in f:
                           c = re.sub(r"(\w+)\.replace\(", lambda m: f"String({m.group(1)}).replace(/[\\u0660-\\u0669]/g, d => \"0123456789\"[\"\\u0660\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666\\u0667\\u0668\\u0669\".indexOf(d)]).replace(", c)
                       if any(k in f for k in ["GradeTableRow", "QuickGradeEntry", "MidyearPaperRoster", "InteractiveDailyEval"]):
@@ -66,19 +70,23 @@ jobs:
           cp -f gradebook-fix.js public/gradebook-fix.js
           python3 -c '
           import os, base64, re
-          css = "@font-face{font-family:\"LatinDigits\";src:local(\"Roboto\"),local(\"Arial\");unicode-range:U+0030-0039,U+0660-0669}\n"
+          css = ""
           for w in ["400", "500", "600", "700"]:
+              p_lat = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-{w}-normal.woff2"
+              if os.path.exists(p_lat):
+                  b64_lat = base64.b64encode(open(p_lat, "rb").read()).decode()
+                  css += f"@font-face{{font-family:\"ForceLatinDigits\";src:url(data:font/woff2;base64,{b64_lat}) format(\"woff2\");font-weight:{w};font-style:normal;unicode-range:U+0030-0039,U+0660-0669,U+002E,U+002D}}\n"
               for sub in ["arabic", "latin"]:
                   p_i = f"node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-{sub}-{w}-normal.woff2"
                   if os.path.exists(p_i):
                       b64_i = base64.b64encode(open(p_i, "rb").read()).decode()
                       css += f"@font-face{{font-family:\"IBM Plex Sans Arabic\";src:url(data:font/woff2;base64,{b64_i}) format(\"woff2\");font-weight:{w};font-style:normal}}\n"
-          css += "html,body,*,*:before,*:after{font-family:\"LatinDigits\",\"IBM Plex Sans Arabic\",sans-serif!important;font-variant-numeric:lining-nums!important}\n"
+          css += "html,body,*,*:before,*:after{font-family:\"ForceLatinDigits\",\"IBM Plex Sans Arabic\",sans-serif!important;font-variant-numeric:lining-nums!important}\n"
           open("public/exact-fonts.css", "w", encoding="utf-8").write(css)
           h = open("index.html", "r", encoding="utf-8").read()
           v = os.environ.get("GITHUB_RUN_NUMBER", "1")
           h = re.sub(r"<meta name=\"viewport\"[^>]*>", "", h)
-          h = h.replace("<" + "head>", "<" + "head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
+          h = h.replace("<head>", "<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes\">")
           h = h.replace("</" + "head>", f"  <link rel=\"stylesheet\" href=\"/exact-fonts.css?v={v}\">\n</" + "head>")
           h = h.replace("</" + "body>", f"  <script src=\"/gradebook-fix.js?v={v}\"></" + "script>\n</" + "body>")
           open("index.html", "w", encoding="utf-8").write(h)
