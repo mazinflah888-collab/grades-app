@@ -57,19 +57,7 @@
 
   injectIntoDoc(document);
 
-  const valDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
-  if (valDesc && valDesc.set) {
-    Object.defineProperty(window.HTMLInputElement.prototype, 'value', {
-      set: function(val) {
-        if (this.type !== 'password' && val !== null && val !== undefined) {
-          this.setAttribute('lang', 'en');
-          val = toEn(val);
-        }
-        return valDesc.set.call(this, val);
-      },
-      get: valDesc.get
-    });
-  }
+  const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
 
   function cleanAll(root) {
     if (!root) return;
@@ -91,8 +79,9 @@
       }
       if (root.tagName === 'INPUT' || root.tagName === 'TEXTAREA') {
         if (root.getAttribute('lang') !== 'en') root.setAttribute('lang', 'en');
-        if (root.type !== 'password' && root.value && /[٠-٩]/.test(root.value)) {
-          valDesc.set.call(root, toEn(root.value));
+        if (root.type !== 'password' && root.value && /[٠-٩]/.test(root.value) && nativeInputSetter) {
+          nativeInputSetter.call(root, toEn(root.value));
+          root.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
       root.childNodes.forEach(cleanAll);
@@ -106,20 +95,19 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  document.addEventListener('click', () => requestAnimationFrame(() => cleanAll(document.body)), true);
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'password') {
       el.setAttribute('lang', 'en');
       const clean = toEn(el.value);
-      if (el.value !== clean && valDesc && valDesc.set) {
-        valDesc.set.call(el, clean);
+      if (el.value !== clean && nativeInputSetter) {
+        nativeInputSetter.call(el, clean);
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }
   }, true);
 
-  setInterval(() => cleanAll(document.body), 250);
+  setInterval(() => cleanAll(document.body), 350);
 
   function executeAndroidPrint() {
     cleanAll(document.body);
@@ -129,7 +117,9 @@
       );
       const txt = document.body.innerText || '';
       const isLandscape = hasLandscape || txt.includes('A4 أفقي') || txt.includes('أفقي');
-      window.AndroidPro.printPage(isLandscape);
+      setTimeout(() => {
+        window.AndroidPro.printPage(isLandscape);
+      }, 250);
       return true;
     }
     return false;
@@ -140,39 +130,21 @@
     if (!executeAndroidPrint()) origPrint();
   };
 
-  const origOpen = window.open;
-  window.open = function(url, name, specs) {
-    const win = origOpen ? origOpen.apply(this, arguments) : null;
-    if (win) {
-      setTimeout(() => {
-        try {
-          if (win.document) {
-            injectIntoDoc(win.document);
-            cleanAll(win.document.body);
-          }
-          win.print = function() {
-            if (!executeAndroidPrint()) origPrint();
-          };
-        } catch (e) {}
-      }, 150);
-    }
-    return win;
-  };
-
   let saveLock = false;
   function safeSave(dataUrl, fileName) {
-    if (saveLock || !window.AndroidPro || !window.AndroidPro.saveFile) return;
+    if (saveLock || !window.AndroidPro || typeof window.AndroidPro.saveFile !== 'function') return;
     saveLock = true;
-    setTimeout(() => { saveLock = false; }, 2000);
+    setTimeout(() => { saveLock = false; }, 1500);
     window.AndroidPro.saveFile(dataUrl, fileName);
   }
 
   const origCreateURL = URL.createObjectURL;
   URL.createObjectURL = function(blob) {
+    const url = origCreateURL.apply(this, arguments);
     if (blob instanceof Blob && blob.size > 0 && window.AndroidPro) {
       const t = (blob.type || '').toLowerCase();
       let ext = '';
-      if (t.includes('spreadsheet') || t.includes('excel')) ext = '.xlsx';
+      if (t.includes('spreadsheet') || t.includes('excel') || t.includes('openxml')) ext = '.xlsx';
       else if (t.includes('pdf')) ext = '.pdf';
       else if (t.includes('json')) ext = '.json';
       else if (t.includes('csv')) ext = '.csv';
@@ -182,23 +154,24 @@
         r.readAsDataURL(blob);
       }
     }
-    return origCreateURL.apply(this, arguments);
+    return url;
   };
 
-  const origClick = HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click = function() {
-    if (this.href && (this.href.startsWith('blob:') || this.href.startsWith('data:'))) {
-      const fn = this.download || '';
-      if (/\.(xlsx|xls|csv|json|pdf|png|jpg)$/i.test(fn)) {
-        if (this.href.startsWith('data:')) { safeSave(this.href, fn); return; }
-        fetch(this.href).then(r => r.blob()).then(b => {
+  document.addEventListener('click', function(e) {
+    const a = e.target.closest ? e.target.closest('a') : null;
+    if (a && a.href && (a.href.startsWith('blob:') || a.href.startsWith('data:')) && window.AndroidPro) {
+      const fn = a.download || 'GradeBook_' + Date.now() + '.xlsx';
+      if (a.href.startsWith('data:')) {
+        e.preventDefault();
+        safeSave(a.href, fn);
+      } else if (a.href.startsWith('blob:')) {
+        e.preventDefault();
+        fetch(a.href).then(r => r.blob()).then(b => {
           const r = new FileReader();
           r.onloadend = () => safeSave(r.result, fn);
           r.readAsDataURL(b);
         });
-        return;
       }
     }
-    return origClick.apply(this, arguments);
-  };
+  }, true);
 })();
