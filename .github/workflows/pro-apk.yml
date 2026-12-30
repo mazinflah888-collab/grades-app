@@ -32,12 +32,14 @@ jobs:
                   if f.endswith(".tsx") or f.endswith(".ts"):
                       c = c.replace("isNativePlatform()", "false")
                       c = c.replace("navigator.share", "undefined")
+                      if "StudentReportModal" in f:
+                          c = re.sub(r"setIsPrinting\(\s*false\s*\)", "void 0", c)
+                          c = re.sub(r"setShowPrintView\(\s*false\s*\)", "void 0", c)
+                          c = re.sub(r"setPrinting\(\s*false\s*\)", "void 0", c)
                       if "enterprisePrintEngine" in f or "OfficialPrintSheet" in f:
                           c = re.sub(r"window\.print\(\)", "((window as any).triggerSmartAndroidPrint ? (window as any).triggerSmartAndroidPrint() : window.print())", c)
                           c = re.sub(r"setExportSuccess\(\s*true\s*\)", "setExportSuccess(false)", c)
                           c = re.sub(r"setPrintSuccess\(\s*true\s*\)", "setPrintSuccess(false)", c)
-                          c = re.sub(r"setIsPrinting\(\s*true\s*\)", "setIsPrinting(false)", c)
-                          c = re.sub(r"setIsPreparingPrint\(\s*true\s*\)", "setIsPreparingPrint(false)", c)
                   open(f, "w", encoding="utf-8").write(c)
           '
 
