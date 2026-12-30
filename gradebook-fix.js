@@ -106,36 +106,26 @@
   }
 
   let printBusy = false;
+  let blockAutoReprintUntilTouch = false;
   const origPrint = window.print.bind(window);
 
+  // فك القفل فقط عندما يعود المستخدم ويلمس الشاشة بيده
+  window.addEventListener('pointerdown', function() {
+    blockAutoReprintUntilTouch = false;
+  }, true);
+
   window.triggerSmartAndroidPrint = function(forceOrientation) {
-    if (printBusy) return;
+    if (printBusy || blockAutoReprintUntilTouch) return;
     if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
       origPrint();
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 2000);
+    blockAutoReprintUntilTouch = true;
+    setTimeout(() => { printBusy = false; }, 1500);
 
     const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .fixed.inset-0'));
     const openModal = dialogs.reverse().find(d => d.offsetParent !== null && (d.innerText || '').trim().length > 40);
-    if (openModal && !document.getElementById('_gb_modal_freeze')) {
-      const freeze = document.createElement('div');
-      freeze.id = '_gb_modal_freeze';
-      freeze.innerHTML = openModal.innerHTML;
-      freeze.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#fff;overflow:auto;padding:12px;';
-      freeze.querySelectorAll('button').forEach(b => b.remove());
-      document.body.appendChild(freeze);
-
-      const cleanFreeze = () => {
-        const el = document.getElementById('_gb_modal_freeze');
-        if (el) el.remove();
-        window.removeEventListener('pointerdown', cleanFreeze, true);
-      };
-      setTimeout(() => {
-        window.addEventListener('pointerdown', cleanFreeze, true);
-      }, 1500);
-    }
 
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
