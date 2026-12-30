@@ -36,6 +36,7 @@ jobs:
                           c = re.sub(r"setIsPrinting\(\s*false\s*\)", "void 0", c)
                           c = re.sub(r"setShowPrintView\(\s*false\s*\)", "void 0", c)
                           c = re.sub(r"setPrinting\(\s*false\s*\)", "void 0", c)
+                          c = re.sub(r"onClose\(\s*\)", "void 0", c)
                       if "enterprisePrintEngine" in f or "OfficialPrintSheet" in f:
                           c = re.sub(r"window\.print\(\)", "((window as any).triggerSmartAndroidPrint ? (window as any).triggerSmartAndroidPrint() : window.print())", c)
                           c = re.sub(r"setExportSuccess\(\s*true\s*\)", "setExportSuccess(false)", c)
