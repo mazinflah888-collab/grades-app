@@ -58,6 +58,7 @@
     }
   `;
   document.head.appendChild(style);
+
   if (typeof window !== 'undefined') {
     const NativeNotification = function(title, options) {
       const body = (options && options.body) ? options.body : '';
@@ -93,7 +94,6 @@
       else if (m.type === 'childList') m.addedNodes.forEach(cleanTextNodes);
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-
   function isCurrentSheetLandscape() {
     const activeSheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
     if (!activeSheet) return false;
@@ -106,6 +106,8 @@
   }
 
   let printBusy = false;
+  const origPrint = window.print.bind(window);
+
   window.triggerSmartAndroidPrint = function(forceOrientation) {
     if (printBusy) return;
     if (!window.AndroidPro || typeof window.AndroidPro.printPage !== 'function') {
@@ -115,9 +117,29 @@
     printBusy = true;
     setTimeout(() => { printBusy = false; }, 2000);
 
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"], .fixed.inset-0'));
+    const openModal = dialogs.reverse().find(d => d.offsetParent !== null && (d.innerText || '').trim().length > 40);
+    if (openModal && !document.getElementById('_gb_modal_freeze')) {
+      const freeze = document.createElement('div');
+      freeze.id = '_gb_modal_freeze';
+      freeze.innerHTML = openModal.innerHTML;
+      freeze.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#fff;overflow:auto;padding:12px;';
+      freeze.querySelectorAll('button').forEach(b => b.remove());
+      document.body.appendChild(freeze);
+
+      const cleanFreeze = () => {
+        const el = document.getElementById('_gb_modal_freeze');
+        if (el) el.remove();
+        window.removeEventListener('pointerdown', cleanFreeze, true);
+      };
+      setTimeout(() => {
+        window.addEventListener('pointerdown', cleanFreeze, true);
+      }, 1500);
+    }
+
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
-      : isCurrentSheetLandscape();
+      : (openModal ? false : isCurrentSheetLandscape());
 
     pageOrientationStyle.innerHTML = isLandscape
       ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
@@ -126,7 +148,6 @@
     window.AndroidPro.printPage(isLandscape);
   };
 
-  const origPrint = window.print.bind(window);
   window.print = function() {
     if (window.AndroidPro && typeof window.AndroidPro.printPage === 'function') {
       window.triggerSmartAndroidPrint();
