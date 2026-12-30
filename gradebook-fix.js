@@ -94,54 +94,7 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  function lockStudentReportIfPresent() {
-    let lockStyle = document.getElementById('_gb_student_lock');
-    if (lockStyle) lockStyle.remove();
-
-    const candidates = Array.from(document.querySelectorAll('div, section'));
-    let reportEl = null;
-    for (let i = candidates.length - 1; i >= 0; i--) {
-      const el = candidates[i];
-      const txt = el.textContent || '';
-      if (txt.includes('تقرير الدرجات الفردي') && txt.includes('أولاً: البيانات الأساسية') && el.innerHTML.length < 150000) {
-        reportEl = el;
-        break;
-      }
-    }
-    if (!reportEl) return false;
-
-    document.querySelectorAll('.gb-locked-report').forEach(el => el.classList.remove('gb-locked-report'));
-    reportEl.classList.add('gb-locked-report');
-
-    lockStyle = document.createElement('style');
-    lockStyle.id = '_gb_student_lock';
-    lockStyle.innerHTML = `
-      @media print {
-        body * { visibility: hidden !important; }
-        .gb-locked-report, .gb-locked-report * {
-          visibility: visible !important;
-        }
-        .gb-locked-report {
-          display: block !important;
-          position: fixed !important;
-          left: 0 !important;
-          top: 0 !important;
-          width: 100% !important;
-          max-width: 100% !important;
-          background: #ffffff !important;
-          margin: 0 !important;
-          padding: 4mm !important;
-          box-sizing: border-box !important;
-          z-index: 999999 !important;
-        }
-      }
-    `;
-    document.head.appendChild(lockStyle);
-    return true;
-  }
-
   function isCurrentSheetLandscape() {
-    if (document.getElementById('_gb_student_lock')) return false;
     const activeSheet = document.querySelector('.official-print-sheet, [class*="print-sheet"], [class*="PrintSheet"]');
     if (!activeSheet) return false;
     const cls = activeSheet.className || '';
@@ -160,12 +113,11 @@
       return;
     }
     printBusy = true;
-    setTimeout(() => { printBusy = false; }, 2500);
+    setTimeout(() => { printBusy = false; }, 2000);
 
-    const isStudentReport = lockStudentReportIfPresent();
     const isLandscape = forceOrientation === 'landscape' ? true
       : forceOrientation === 'portrait' ? false
-      : (isStudentReport ? false : isCurrentSheetLandscape());
+      : isCurrentSheetLandscape();
 
     pageOrientationStyle.innerHTML = isLandscape
       ? `@media print { @page { size: A4 landscape; margin: 4mm; } }`
@@ -182,21 +134,6 @@
       origPrint();
     }
   };
-
-  document.addEventListener('click', function(e) {
-    const btn = e.target.closest ? e.target.closest('button') : null;
-    if (!btn) return;
-    const txt = (btn.innerText || '').replace(/\s+/g, ' ').trim();
-    const modal = btn.closest('[role="dialog"], .fixed.inset-0');
-
-    if (!modal && txt === 'طباعة') {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      const oldLock = document.getElementById('_gb_student_lock');
-      if (oldLock) oldLock.remove();
-      window.triggerSmartAndroidPrint();
-    }
-  }, true);
 
   const blobRegistry = new Map();
   let saveLock = false;
