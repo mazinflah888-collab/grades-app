@@ -11,15 +11,11 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 350,
+      "launchShowDuration": 0,
       "launchAutoHide": true,
-      "launchFadeOutDuration": 150,
+      "launchFadeOutDuration": 0,
       "backgroundColor": "#f8fafc",
-      "androidSplashResourceName": "splash",
-      "androidScaleType": "CENTER_CROP",
-      "showSpinner": false,
-      "splashFullScreen": false,
-      "splashImmersive": false
+      "showSpinner": false
     },
     "StatusBar": {
       "overlaysWebView": false,
