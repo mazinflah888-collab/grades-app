@@ -90,7 +90,7 @@ public class MainActivity extends BridgeActivity {
             }
 
             Intent intent = new Intent(context, MainActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent pendingIntent = PendingIntent.getActivity(
                 context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
@@ -235,10 +235,31 @@ public class MainActivity extends BridgeActivity {
                 if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
                     getBridge().getWebView().goBack();
                 } else {
-                    finish();
+                    moveTaskToBack(true);
                 }
             }
         });
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView w = getBridge().getWebView();
+            w.onPause();
+            w.pauseTimers();
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applySystemBarStyle();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView w = getBridge().getWebView();
+            w.onResume();
+            w.resumeTimers();
+        }
     }
 
     @Override
@@ -251,6 +272,7 @@ public class MainActivity extends BridgeActivity {
         settings.setTextZoom(100);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
+        settings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
         w.addJavascriptInterface(new AndroidProBridge(this, w), "AndroidPro");
         w.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
             @Override
